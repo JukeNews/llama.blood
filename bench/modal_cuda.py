@@ -4,7 +4,7 @@
   modal run bench/modal_cuda.py::cpu    build, seal check, and the no-driver error, no GPU
   modal run bench/modal_cuda.py::fetch  download the models to the Volume and check them, no GPU
   modal run bench/modal_cuda.py::gpu    every check on an L4, billed per second
-  modal run bench/modal_cuda.py::gpu --stages kernels,memcheck    only these (see STAGES)
+  modal run bench/modal_cuda.py::gpu --stages kernels,memcheck-cases    only these (see STAGES)
 
 `fetch` cannot download l32-3b-q4_k_m.gguf, because tests/make_models_v2.sh makes it. Upload it once:
   modal volume put llama-blood-models models/l32-3b-q4_k_m.gguf /l32-3b-q4_k_m.gguf

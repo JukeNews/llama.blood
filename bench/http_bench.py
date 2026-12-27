@@ -84,22 +84,30 @@ class Server:
 
 def stream(port, model, system, ask, new, out, i, gate):
     """One request. Keeps raw chunks with their arrival times, and reads them after the round."""
-    body = json.dumps({"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": ask}],
-                       "max_tokens": new, "temperature": 0, "stream": True, "stream_options": {"include_usage": True},
-                       "chat_template_kwargs": {"date_string": DATE, "enable_thinking": False}})
-    c = http.client.HTTPConnection("127.0.0.1", port, timeout=600)
-    c.connect()
-    gate.wait()
-    t0 = time.monotonic()
-    c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
-    r = c.getresponse()
-    chunks = []
-    while True:
-        b = r.read1(65536)
-        if not b:
-            break
-        chunks.append((time.monotonic(), b))
-    c.close()
+    c = None
+    try:
+        body = json.dumps({"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": ask}],
+                           "max_tokens": new, "temperature": 0, "stream": True, "stream_options": {"include_usage": True},
+                           "chat_template_kwargs": {"date_string": DATE, "enable_thinking": False}})
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=600)
+        c.connect()
+        gate.wait(timeout=600)
+        t0 = time.monotonic()
+        c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        r = c.getresponse()
+        chunks = []
+        while True:
+            b = r.read1(65536)
+            if not b:
+                break
+            chunks.append((time.monotonic(), b))
+    except Exception as exc:
+        gate.abort()
+        out[i] = exc
+        return
+    finally:
+        if c is not None:
+            c.close()
     out[i] = (r.status, t0, chunks)
 
 
@@ -133,7 +141,10 @@ def one_round(port, model, system, asks, new=NEW):
         t.start()
     for t in th:
         t.join()
-    if None in out:
+    for error in out:
+        if isinstance(error, Exception) and not isinstance(error, threading.BrokenBarrierError):
+            raise RuntimeError("a request failed") from error
+    if any(item is None or isinstance(item, Exception) for item in out):
         raise RuntimeError("a request failed")
     s = [parse(o) for o in out]
     tokens, start = sum(x[3] for x in s), min(x[0] for x in s)

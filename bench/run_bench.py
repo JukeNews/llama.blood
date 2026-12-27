@@ -339,7 +339,7 @@ def main():
         "summary": summ,
         "binary_size": sizes,
     }
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w") as f:
         json.dump(report, f, indent=1)
     print(markdown(summ, sizes, discarded, rounds))

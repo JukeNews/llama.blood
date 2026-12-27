@@ -191,12 +191,16 @@ def save(gpu, part):
 def l4(names: str = ",".join((M3, M8, Q4, M30))):
     # Run strictly sequentially on 1 L4 GPU.
     jobs = [(n, VARIANTS if n == M3 else {k: VARIANTS[k] for k in ("fa on", "fa off")}) for n in names.split(",")]
+    failures = []
     for n, v in jobs:
         try:
             r = l4_model.remote(n, v)
             save("L4", {"machine": r[1], "models": {r[0]: r[2]}})
         except Exception as e:
             print("FAILED:", n, repr(e))
+            failures.append(n)
+    if failures:
+        raise RuntimeError("L4 benchmarks failed: " + ", ".join(failures))
 
 
 @app.function(image=image, gpu="H100", cpu=8, memory=49152, timeout=1500, volumes={"/models": models}, scaledown_window=2, max_containers=1)
@@ -249,6 +253,8 @@ def h100(variants: str = "fa on,fa off"):
             else:
                 part["models"][k] = v
             save("H100", {**part, "models": dict(part["models"]), "checks": checks})
+        if any(check["exit"] for check in checks):
+            raise RuntimeError("H100 validation failed; see saved check results")
 
 
 @app.function(image=vllm_image, timeout=900, cpu=4, volumes={"/models": models})

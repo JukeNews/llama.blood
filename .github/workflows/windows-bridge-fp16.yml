@@ -1,0 +1,49 @@
+name: Experimental Windows FP16 bridge
+on:
+  push:
+    branches:
+      - 'experiment/windows-bridge-fp16-026'
+    paths:
+      - 'src/win_bridge.c'
+      - 'tests/check_windows_fp16.py'
+      - 'tests/check_windows_kvstore.py'
+      - 'tests/check_windows_fp16_ci.py'
+      - '.github/workflows/windows-bridge-fp16.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-x64:
+    if: github.repository == 'JukeNews/llama.blood'
+    runs-on: windows-2025
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout only synthetic sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/win_bridge.c
+            /tests/check_windows_fp16.py
+            /tests/check_windows_kvstore.py
+            /tests/check_windows_fp16_ci.py
+      - name: Run native MSVC scalar and cache tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'MSVC not preinstalled' }
+          & (Join-Path $install 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $cl = (Get-Command cl.exe -CommandType Application).Source
+          Write-Host ('MSVC version=' + (Get-Item -LiteralPath $cl).VersionInfo.ProductVersion)
+          $env:CC = 'cl'
+          py -3.12 tests/check_windows_fp16_ci.py
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic Windows proof failed' }

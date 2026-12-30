@@ -121,9 +121,14 @@ static inline uint16_t bc_f32_to_f16(float f) {
     uint32_t mant = bits & 0x007FFFFFu;
     if (exp <= 0) {
         if (exp < -10) return (uint16_t)sign;
-        mant = (mant | 0x00800000u) >> (1 - exp);
-        if ((mant & 0x00001000u) && ((mant & 0x00003FFFu) != 0x00001000u)) mant += 0x00002000u;
-        return (uint16_t)(sign | (mant >> 13));
+        // Round once, preserving low sticky bits at subnormal midpoints.
+        uint32_t sig = mant | 0x00800000u;
+        uint32_t shift = (uint32_t)(14 - exp); // 14..24
+        uint32_t rounded = sig >> shift;
+        uint32_t halfway = 1u << (shift - 1u);
+        uint32_t remainder = sig & ((1u << shift) - 1u);
+        if (remainder > halfway || (remainder == halfway && (rounded & 1u))) ++rounded;
+        return (uint16_t)(sign | rounded);
     } else if (exp == 0xFF - 127 + 15) {
         if (mant == 0) return (uint16_t)(sign | 0x7C00u);
         return (uint16_t)(sign | 0x7C00u | (mant >> 13) | ((mant >> 13) == 0 ? 1u : 0u));

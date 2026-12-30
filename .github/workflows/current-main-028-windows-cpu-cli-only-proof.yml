@@ -76,13 +76,14 @@ jobs:
           print("SDK_LIBRARIES",len(libs))
           checkout=pathlib.Path.cwd()
           base="e52fc5a6533102ed12169b9258b018a29076bc4e"
-          proof_root=checkout/".proof/windows-028-cpu"
+          proof_prefix=".proof/windows-028-cpu/"
           def blob(data):return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
           source_pins={"workspace.blood":"a9d642e5b94c314f205ab6f8b0ce6b0a36983c92","package.lock":"7026ef0f4816c7decdc06923b6b154a88ee65ea0","cli/main.blood":"acea97cd39426e1ac015380e20ff53657d73a2b1","cli/package.blood":"7e0fa355d287fee5a61bc9fb8e9dcbed498d212c","src/main.blood":"7ddaf63fb5ce25b2c63fcf888872ecf1282b879c","src/package.blood":"f63a9a06cebf9225e5982ebb9092aabbb70e3f3f","src/metal_bridge.h":"2c31fd9ca345568c132af5c1a0fa13fc6405a413","src/metal.blood":"0971d5294a6c49586ee472d574d28862e156f118","server/main.blood":"7a7bea0aeab2d8db4fe258521afef521820454d3"}
           proof_pins={".proof/windows-028-cpu/src/win_bridge.c":"80719e5572a38f64b5e077af59fe9e7f8803cabc",".proof/windows-028-cpu/src/package.blood":"518389f1da4e5e001e80043150096b0fe8710f45",".proof/windows-028-cpu/tests/check_windows_cpu_fp16.py":"f52f8076bc41813d98f173e0dbc5fc222ebe9d11",".proof/windows-028-cpu/tests/check_windows_cpu_kvstore.py":"c25244bb7ba4488697bbccb6b363d7edf7681ca2",".proof/windows-028-cpu/tests/windows_sparse_map_probe.c":"8dc3153082a005e3444a9bc1aa9c17af89a09208",".proof/windows-028-cpu/tests/windows_pool_generation_probe.c":"0269946f1d9393f36a97af0dca1ad1e803ae794f",".proof/windows-028-cpu/tests/run_windows_synthetic_probes.py":"0a08574a05d2918e5aac6dca0508c723597b5189",".proof/windows-028-cpu/tests/check_028_current_main_cli_smoke.py":"5b09a77191a5a5d0971e2876ffd64b40bd8444cd",".proof/windows-028-cpu/tests/tiny_graph/baseline.json":"1f53ec0f8b51d1a7f8c4e1b787aa585ee6e39812",".proof/windows-028-cpu/tests/tiny_graph/tiny_gguf.py":"fdbad0e1b03a5f0d27f74c16b125b822cd796e38",".proof/windows-028-cpu/tests/tiny_graph/tiny_oracle.py":"22f4c9a6dcf1940509379f20db30b871e34ed82e",".proof/windows-028-cpu/tests/tiny_graph/run_tiny_cli.py":"e7bddc48107c4b3bcd0055666ae6ea92b315b0a0"}
           for name,pin in {**source_pins,**proof_pins}.items():
-              actual=(checkout/name).read_bytes()
-              check(blob(actual)==pin,"Unexpected public source "+name)
+              # This older .28 tree has no LF checkout policy. Verify committed bytes, not CRLF checkout representation.
+              actual=subprocess.check_output(["git","show","HEAD:"+name],cwd=checkout)
+              check(blob(actual)==pin,"Unexpected committed public source "+name)
               check(subprocess.check_output(["git","rev-parse","HEAD:"+name],cwd=checkout,text=True).strip()==pin,"Unexpected branch blob "+name)
           check(not (checkout/"src/win_bridge.c").exists() and b"windows: Link" not in (checkout/"src/package.blood").read_bytes(),"Owner manifest not original")
           subprocess.run(["git","diff","--quiet","HEAD","--","workspace.blood","package.lock","cli","src","gate0","gate1","server"],cwd=checkout,check=True)
@@ -105,6 +106,16 @@ jobs:
           check("src/win_bridge.c" not in expected and expected["src/package.blood"]==source_pins["src/package.blood"],"Original current main manifest changed")
           with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as d:
               tmp=pathlib.Path(d);archive=tmp/"blood.zip";stage=tmp/"tool"
+              proof_root=tmp/"exact proof bytes";proof_root.mkdir()
+              for name,pin in proof_pins.items():
+                  check(name.startswith(proof_prefix),"Unsafe proof prefix")
+                  rel=name[len(proof_prefix):];pieces=rel.split("/")
+                  check(all(re.fullmatch(r"[A-Za-z0-9_.-]+",q) and q not in (".","..") for q in pieces),"Unsafe proof path")
+                  actual=subprocess.check_output(["git","show","HEAD:"+name],cwd=checkout)
+                  check(blob(actual)==pin,"Unexpected committed proof source "+name)
+                  target=proof_root.joinpath(*pieces);target.parent.mkdir(parents=True,exist_ok=True)
+                  with target.open("xb") as f:f.write(actual)
+              print("EXACT_PROOF_BLOBS",len(proof_pins))
               srczip=tmp/"committed-source.zip"
               subprocess.run(["git","archive","--format=zip","-o",str(srczip),base,"--",*source_paths],cwd=checkout,check=True)
               workspace=tmp/"CLI-only source tést 文";workspace.mkdir()

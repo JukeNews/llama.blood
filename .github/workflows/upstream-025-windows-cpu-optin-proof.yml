@@ -55,6 +55,8 @@ jobs:
           if (-not [IO.File]::Exists($env:PROOF_CLANG) -or -not [IO.File]::Exists($env:PROOF_LLD) -or -not [IO.File]::Exists($env:PROOF_DUMPBIN)) { throw 'Missing preinstalled compiler/linker/inspection tools' }
           @'
           import ctypes, hashlib, json, os, pathlib, re, shutil, stat, struct, subprocess, sys, tempfile, zipfile
+          sys.stdout.reconfigure(encoding="utf-8",errors="backslashreplace")
+          sys.stderr.reconfigure(encoding="utf-8",errors="backslashreplace")
           from ctypes import wintypes
           def check(v,msg):
               if not v: raise RuntimeError(msg)
@@ -149,11 +151,13 @@ jobs:
               out_exe=outdir/"blood_cpp_cpu.exe"
               argv=["pwsh.exe","-NoProfile","-File",str(workspace/"tools/build_windows_cpu.ps1"),"-Blood",str(exe),"-Output",str(out_exe)]
               p=subprocess.run(argv,env=env,cwd=workspace,capture_output=True,encoding="utf-8",errors="replace",timeout=720)
-              print(p.stdout,p.stderr,end="");check(p.returncode==0 and out_exe.is_file(),"Documented CPU entrypoint build failed")
+              print("ENTRYPOINT_PROCESS",json.dumps({"exit":p.returncode,"stdout":p.stdout,"stderr":p.stderr},ensure_ascii=True))
+              check(p.returncode==0 and out_exe.is_file(),"Documented CPU entrypoint build failed")
               data,off=pe_data(out_exe);product_sha=digest(out_exe)
               print("CPU_025_OPTIN_BUILD_PROOF",json.dumps({"exe_sha256":product_sha,"bytes":len(data),"observed_host":observed(api.GetCurrentProcess()),"source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"ran":False}))
               # Re-run with an existing destination: must refuse without changing the product.
               p=subprocess.run(argv,env=env,cwd=workspace,capture_output=True,encoding="utf-8",errors="replace",timeout=60)
+              print("EXISTING_OUTPUT_PROCESS",json.dumps({"exit":p.returncode,"stderr":p.stderr},ensure_ascii=True))
               check(p.returncode!=0 and "Output already exists:" in p.stderr and digest(out_exe)==product_sha,"Existing output protection failed")
               print("NO_OVERWRITE_OK")
               check(not list(build_temp.glob("llama blood CPU-*")),"Staged CPU work not cleaned")

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -49,7 +49,8 @@ jobs:
               return hashlib.sha256(path.read_bytes()).hexdigest()
           head=git("rev-parse","HEAD").decode().strip()
           parent=git("rev-parse","HEAD^").decode().strip()
-          check(parent=="9ba79e2a1533514787b62254b9bad53857d882ae","Unexpected reviewed parent")
+          check(parent=="67ae28dd03486cb82ca617d97f347a20b4c91dcc","Unexpected proof repair parent")
+          check(git("rev-parse","HEAD~2").decode().strip()=="9ba79e2a1533514787b62254b9bad53857d882ae","Unexpected reviewed base")
           wanted={"src/win_bridge.c":"de0919e487a64b3f05bb83b004c0d6dcf01734d4",
                   "src/metal_bridge.h":"9fd5aae6206d938c8f4b9424172844eddbb32ebc",
                   "src/graph.blood":"de064661ec0a66e67468fdbb01ea9e8fb31bab5c",
@@ -69,7 +70,7 @@ jobs:
               exe=root/"prefix_oracle.exe"
               subprocess.run([str(cc),"--target=x86_64-pc-windows-msvc","-std=c11","-O2",
                               "-fms-runtime-lib=dll","-fuse-ld=lld","-Werror=implicit-function-declaration",
-                              "win_bridge.c","check_windows_cpu_prefix_oracle.c","kernel32.lib",
+                              "win_bridge.c","check_windows_cpu_prefix_oracle.c","-lkernel32",
                               "-o",str(exe)],cwd=root,check=True,timeout=90)
               data=exe.read_bytes()
               off=int.from_bytes(data[60:64],"little")

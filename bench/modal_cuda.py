@@ -20,8 +20,8 @@ import time
 import modal
 
 CUDA_TAG = "12.6.3-devel-ubuntu24.04"
-BLOOD = "0.0.26"
-BLOOD_SHA256 = "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6"
+BLOOD = "0.0.28"
+BLOOD_SHA256 = "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b"
 LLAMA_TAG = "b13707"
 LLAMA_COMMIT = "6db905fd7330a1684474c418282effaf8f418a6a"
 # File: SHA-256 and Hugging Face path. The same files as on the Mac (tests/fetch_models_v2.sh).

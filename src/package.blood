@@ -1,7 +1,6 @@
 Package {
     name: "bcpp"
     src: "."
-    entry: "bcpp.main"
     caps: [.Env, .Fs, .Process, .Stdio, .Tty]
     test_caps: [.Env, .Fs, .Stdio]
     deps: [Dep { name: "gguf", source: .Blood }]

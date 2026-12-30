@@ -20,8 +20,8 @@ import time
 import modal
 
 CUDA_TAG = "12.6.3-devel-ubuntu24.04"
-BLOOD = "0.0.22"
-BLOOD_SHA256 = "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b"
+BLOOD = "0.0.26"
+BLOOD_SHA256 = "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6"
 LLAMA_TAG = "b13707"
 LLAMA_COMMIT = "6db905fd7330a1684474c418282effaf8f418a6a"
 # File: SHA-256 and Hugging Face path. The same files as on the Mac (tests/fetch_models_v2.sh).
@@ -97,7 +97,7 @@ def warm():
 
 # Only what a build and the checks need. models/, site/, and old binaries stay here.
 src = base
-for d in ("src", "gate0", "gate1", "server", "tests", "tools"):
+for d in ("cli", "src", "gate0", "gate1", "server", "tests", "tools"):
     src = src.add_local_dir(d, f"/src/{d}", copy=True, ignore=["**/__pycache__", "fixtures", "**/kernels_fatbin.h", "**/kernels.fatbin"])
 for f in ("workspace.blood", "package.lock"):
     src = src.add_local_file(f, f"/src/{f}", copy=True)

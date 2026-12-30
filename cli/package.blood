@@ -1,0 +1,6 @@
+Package {
+    name: "bcpp.cli"
+    entry: "bcpp.main"
+    caps: [.Env, .Fs, .Process, .Stdio, .Tty]
+    deps: [Dep { name: "bcpp", caps: [.Env, .Fs, .Process, .Stdio, .Tty], allow_ffi: true }]
+}

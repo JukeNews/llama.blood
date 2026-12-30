@@ -37,8 +37,9 @@ jobs:
           $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'Preinstalled MSVC SDK unavailable' }
           & (Join-Path $install 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-          $env:BRIDGE_CLANG = (Get-Command clang.exe -CommandType Application).Source
-          $env:BRIDGE_DUMPBIN = (Get-Command dumpbin.exe -CommandType Application).Source
+          $env:BRIDGE_CLANG = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+          $env:BRIDGE_DUMPBIN = (Get-Command dumpbin.exe -CommandType Application | Select-Object -First 1).Source
+          if (-not [IO.File]::Exists($env:BRIDGE_CLANG) -or -not [IO.File]::Exists($env:BRIDGE_DUMPBIN)) { throw 'Preinstalled compiler or SDK utility path unavailable' }
           @'
           import ctypes, hashlib, json, os, pathlib, re, struct, subprocess, tempfile
           from ctypes import wintypes

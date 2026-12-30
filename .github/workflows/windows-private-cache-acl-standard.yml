@@ -1,0 +1,63 @@
+name: Same native Windows ACL probe under existing non-elevated CI token
+on:
+  push:
+    branches: ['experiment/windows-private-cache-acl-standard-probe-r2']
+    paths: ['tools/windows-private-cache-acl/**', '.github/workflows/windows-private-cache-acl-standard.yml']
+permissions:
+  contents: read
+jobs:
+  native-x64-synthetic:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/windows-private-cache-acl/
+      - name: Verify exact parent and only prototype paths changed
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'wrong commit' }
+          if ((git rev-parse HEAD^) -cne '2d4800a74808641d98eed40af7e27f3257b03e3d') { throw 'wrong exact elevated-tested prototype parent' }
+          $changed = @(git diff --name-only HEAD^ HEAD | Sort-Object)
+          $expected = @('.github/workflows/windows-private-cache-acl-standard.yml','tools/windows-private-cache-acl/STANDARD-TOKEN.md','tools/windows-private-cache-acl/launch_standard.cpp' | Sort-Object)
+          if ((Compare-Object -ReferenceObject $expected -DifferenceObject $changed).Count -ne 0) { throw 'unexpected source change' }
+      - name: Compile and test native Windows ACL and actual restricted-token access
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vsw = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $VS = (& $vsw -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+          if (!$VS) { throw 'MSVC SDK unavailable' }
+          $dev = Join-Path $VS 'Common7\Tools\VsDevCmd.bat'
+          $setup = 'call "{0}" -no_logo -arch=x64 -host_arch=x64 >nul && set' -f $dev
+          $lines = & $env:ComSpec /d /c $setup
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC environment failed' }
+          $allowed = 'PATH','INCLUDE','LIB','LIBPATH','VSINSTALLDIR','VCINSTALLDIR','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','UniversalCRTSdkDir','UCRTVersion','VSCMD_ARG_TGT_ARCH'
+          foreach ($l in $lines) {
+            if ($l -match '^([^=]+)=(.*)$' -and $allowed -contains $Matches[1]) { [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process') }
+          }
+          if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'wrong architecture' }
+          $cl = Get-Command cl.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+          $work = Join-Path $env:RUNNER_TEMP ('acl-build-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+          New-Item -ItemType Directory -Path $work | Out-Null
+          $src = Join-Path $env:GITHUB_WORKSPACE 'tools/windows-private-cache-acl/probe.cpp'
+          Push-Location $work
+          try {
+            & $cl.Source /nologo /std:c++17 /W4 /WX /EHsc /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 $src /Fe:acl-probe.exe /link Advapi32.lib
+            if ($LASTEXITCODE -ne 0) { throw 'native compilation failed' }
+            & (Join-Path $work 'acl-probe.exe')
+            if ($LASTEXITCODE -ne 0) { throw 'synthetic ACL gate failed' }
+            $baseline = (Get-FileHash -LiteralPath (Join-Path $work 'acl-probe.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+            $launcher = Join-Path $env:GITHUB_WORKSPACE 'tools/windows-private-cache-acl/launch_standard.cpp'
+            & $cl.Source /nologo /std:c++17 /W4 /WX /EHsc /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 $launcher /Fe:acl-launch.exe /link Advapi32.lib
+            if ($LASTEXITCODE -ne 0) { throw 'lower-token launcher compilation failed' }
+            & (Join-Path $work 'acl-launch.exe')
+            if ($LASTEXITCODE -ne 0) { throw 'safe non-elevated child gate held or failed' }
+            $after = (Get-FileHash -LiteralPath (Join-Path $work 'acl-probe.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($after -ne $baseline) { throw 'compiled probe bytes changed' }
+            Write-Output ('ACL_SAME_PROBE_SHA256 ' + $baseline)
+          } finally { Pop-Location }

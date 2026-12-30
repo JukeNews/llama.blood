@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -37,7 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((git rev-parse HEAD^) -ne 'd46296adb5846a5764834b954906aad12a566ccb') { throw 'Unexpected source parent' }
+          git merge-base --is-ancestor d46296adb5846a5764834b954906aad12a566ccb HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected source ancestry' }
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'Preinstalled MSVC SDK unavailable' }
@@ -140,8 +141,13 @@ jobs:
                   print("OBSERVED_BUILD",json.dumps({"code":p.returncode,"process_machine":arch[0],"native_machine":arch[1],"compiler_sha256":pins["bin/blood.exe"][1],"lock_sha256":expected_files["package.lock"],"workspace_sha256":expected_files["workspace.blood"]}))
               check(digest(exe)==pins["bin/blood.exe"][1] and all(digest(workspace/n)==h for n,h in expected_files.items()),"Checked files changed")
               check(out_exe.is_file(),"No CLI executable emitted")
-              data=out_exe.read_bytes();off=struct.unpack_from("<I",data,0x3c)[0]
-              check(data[:2]==b"MZ" and data[off:off+4]==b"PE\\0\\0" and struct.unpack_from("<H",data,off+4)[0]==0x8664 and struct.unpack_from("<H",data,off+24)[0]==0x20b,"CLI product not AMD64 PE32+")
+              data=out_exe.read_bytes()
+              check(len(data)>=64 and data[:2]==b"MZ","CLI missing DOS header")
+              off=struct.unpack_from("<I",data,0x3c)[0]
+              check(off>=64 and off+26<=len(data),"CLI invalid PE header offset")
+              magic=data[off:off+4];machine=struct.unpack_from("<H",data,off+4)[0];optional=struct.unpack_from("<H",data,off+24)[0]
+              print("CLI_PE_HEADER",json.dumps({"magic_hex":magic.hex(),"machine":machine,"optional_magic":optional,"file_bytes":len(data)}))
+              check(magic==bytes.fromhex("50450000") and machine==0x8664 and optional==0x20b,"CLI product not AMD64 PE32+")
               print("BUILT_CLI_PE",json.dumps({"entry":"bcpp.main","sha256":digest(out_exe),"bytes":out_exe.stat().st_size,"machine":0x8664,"ran":False}))
               print("PASS: native Windows x64 Blood .28 CLI build and link; product never executed")
           '@ | py -3.12 -

@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -69,7 +69,7 @@ jobs:
           print("HOST",observed(api.GetCurrentProcess()))
           workspace=pathlib.Path.cwd()
           def show(name):return subprocess.check_output(["git","show","HEAD:"+name],cwd=workspace)
-          pins={"workspace.blood":"f18ead2a7993d6044b38e0265561a7233a6b03dc","package.lock":"fe0ee319dbf046a414b2f05fa47b9bb89ebf0c6f","src/package.blood":"3377d66032479df50c9511c2c8657960ff80bc8c","src/metal_bridge.h":"9fd5aae6206d938c8f4b9424172844eddbb32ebc","src/win_bridge.c":"9e4bb7507e0a8c15e80a8a4d8fffa0379a51585b"}
+          pins={"workspace.blood":"f18ead2a7993d6044b38e0265561a7233a6b03dc","package.lock":"fe0ee319dbf046a414b2f05fa47b9bb89ebf0c6f","src/package.blood":"3377d66032479df50c9511c2c8657960ff80bc8c","src/metal_bridge.h":"9fd5aae6206d938c8f4b9424172844eddbb32ebc","src/win_bridge.c":"de0919e487a64b3f05bb83b004c0d6dcf01734d4"}
           for name,pin in pins.items():check(blob(show(name))==pin,"Wrong current upstream source "+name)
           # The committed manifest and default CUDA backend remain untouched. Alter only the
           # disposable workflow checkout's Windows link field for this optional CPU proof.
@@ -132,9 +132,9 @@ jobs:
               subprocess.run([str(exe),"pkg","fetch"],env=env,cwd=workspace,check=True)
               check(blob((workspace/"package.lock").read_bytes())==pins["package.lock"],"Lock changed")
               env["BLOOD_OFFLINE"]="1"
-              subprocess.run([str(exe),"--db",str(tmp/"db"),"--frozen","check","--offline"],env=env,cwd=workspace,check=True)
+              subprocess.run([str(exe),"--db",str(tmp/"db"),"--frozen","check"],env=env,cwd=workspace,check=True)
               out_exe=tmp/"blood_cpp_cpu.exe"
-              with subprocess.Popen([str(exe),"--db",str(tmp/"db"),"--frozen","build","bcpp.main","--release","--offline","-o",str(out_exe)],env=env,cwd=workspace,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) as p:
+              with subprocess.Popen([str(exe),"--db",str(tmp/"db"),"--frozen","build","bcpp.main","--release","-o",str(out_exe)],env=env,cwd=workspace,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) as p:
                   try:
                       arch=observed(wintypes.HANDLE(int(p._handle)))
                       path=ctypes.create_unicode_buffer(32768);size=wintypes.DWORD(len(path))

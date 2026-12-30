@@ -2,7 +2,7 @@
 import argparse,ctypes,hashlib,json,os,pathlib,random,struct,subprocess,sys,tempfile
 p=argparse.ArgumentParser();p.add_argument('source',type=pathlib.Path);p.add_argument('--compiler',default=os.environ.get('CC','cl' if os.name=='nt' else 'cc'));p.add_argument('--expect-clean',action='store_true');p.add_argument('--receipt',type=pathlib.Path);a=p.parse_args()
 data=a.source.read_bytes();
-if hashlib.sha256(data).hexdigest() not in ('8b4b5308cbe6d02cfa5466e5394d259e7d744a0bae1c9d1acb5ccf8dba8028f1','3f29978016116d5ba6c9b1026005b34826ae3528b29b3461660534d86679cf85'):raise ValueError('Unexpected bridge source hash')
+if hashlib.sha256(data).hexdigest() not in ('8b4b5308cbe6d02cfa5466e5394d259e7d744a0bae1c9d1acb5ccf8dba8028f1','7adc4c8c819d4dc60a2aa8b787f72b048d3083aa82157aa6456bcacf2e483390'):raise ValueError('Unexpected bridge source hash')
 src=data.decode();start=src.index('static inline float bc_f16_to_f32(');end=src.index('static inline float bc_load_half(',start);segment=src[start:end]
 def fbits(x): return struct.unpack('<I',struct.pack('<f',x))[0]
 def f32(x): return struct.unpack('<f',struct.pack('<I',x))[0]

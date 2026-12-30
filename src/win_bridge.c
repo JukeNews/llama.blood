@@ -181,6 +181,7 @@ typedef void (*bc_work_fn)(uint32_t tid, uint32_t n_threads, void *ctx);
 typedef struct {
     HANDLE threads[BC_MAX_THREADS];
     uint32_t n_threads;
+    CRITICAL_SECTION submit_lock; // Serializes a complete generation, including caller work and worker wait.
     CRITICAL_SECTION lock;
     CONDITION_VARIABLE cv_start;
     CONDITION_VARIABLE cv_done;
@@ -242,6 +243,7 @@ static bc_pool *bc_pool_create(void) {
     bc_pool *p = (bc_pool *)calloc(1, sizeof *p);
     if (!p) return NULL;
     p->n_threads = n;
+    InitializeCriticalSection(&p->submit_lock);
     InitializeCriticalSection(&p->lock);
     InitializeConditionVariable(&p->cv_start);
     InitializeConditionVariable(&p->cv_done);
@@ -263,6 +265,7 @@ static bc_pool *bc_pool_create(void) {
 
 static void bc_pool_destroy(bc_pool *p) {
     if (!p) return;
+    // As with other handles, callers must keep p alive until submissions return.
     EnterCriticalSection(&p->lock);
     p->shutdown = true;
     WakeAllConditionVariable(&p->cv_start);
@@ -272,13 +275,20 @@ static void bc_pool_destroy(bc_pool *p) {
         for (uint32_t i = 1; i < p->n_threads; i++) CloseHandle(p->threads[i]);
     }
     DeleteCriticalSection(&p->lock);
+    DeleteCriticalSection(&p->submit_lock);
     free(p);
 }
 
 static void bc_pool_run(bc_pool *p, uint32_t work_items, bc_work_fn fn, void *ctx) {
     if (work_items == 0) return;
-    if (!p || p->n_threads <= 1 || work_items <= 1) {
+    if (!p) {
         fn(0, 1, ctx);
+        return;
+    }
+    EnterCriticalSection(&p->submit_lock);
+    if (p->n_threads <= 1 || work_items <= 1) {
+        fn(0, 1, ctx);
+        LeaveCriticalSection(&p->submit_lock);
         return;
     }
     uint32_t n = p->n_threads;
@@ -297,6 +307,7 @@ static void bc_pool_run(bc_pool *p, uint32_t work_items, bc_work_fn fn, void *ct
         SleepConditionVariableCS(&p->cv_done, &p->lock, INFINITE);
     }
     LeaveCriticalSection(&p->lock);
+    LeaveCriticalSection(&p->submit_lock);
 }
 
 // ---- Handle types ----
@@ -1165,12 +1176,15 @@ static bool bc_parse_pipeline(const char *name, bc_pipe *pipe) {
 // ---- UTF-8 -> UTF-16 helper ----
 
 static wchar_t *bc_utf8_to_wide(const uint8_t *s, size_t len) {
-    if (len == 0 || len > 32767) return NULL;
-    int need = MultiByteToWideChar(CP_UTF8, 0, (const char *)s, (int)len, NULL, 0);
+    if (!s || len == 0 || len > 32767 || memchr(s, 0, len)) return NULL;
+    int need = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)len, NULL, 0);
     if (need <= 0) return NULL;
     wchar_t *w = (wchar_t *)malloc(((size_t)need + 1) * sizeof(wchar_t));
     if (!w) return NULL;
-    MultiByteToWideChar(CP_UTF8, 0, (const char *)s, (int)len, w, need);
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)len, w, need) != need) {
+        free(w);
+        return NULL;
+    }
     w[need] = L'\0';
     return w;
 }

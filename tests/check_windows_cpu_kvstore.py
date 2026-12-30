@@ -3,7 +3,7 @@ Synthetic dispatch ABI has the exact slot & dispatch definitions; no Win32 API i
 import argparse,ctypes,hashlib,json,os,pathlib,struct,subprocess,sys,tempfile
 p=argparse.ArgumentParser();p.add_argument('source',type=pathlib.Path);p.add_argument('--expect-clean',action='store_true');p.add_argument('--receipt',type=pathlib.Path);a=p.parse_args()
 raw=a.source.read_bytes();src=raw.decode();h=hashlib.sha256(raw).hexdigest()
-if h not in ('8b4b5308cbe6d02cfa5466e5394d259e7d744a0bae1c9d1acb5ccf8dba8028f1','3f29978016116d5ba6c9b1026005b34826ae3528b29b3461660534d86679cf85'):raise ValueError('Unexpected bridge source hash')
+if h not in ('8b4b5308cbe6d02cfa5466e5394d259e7d744a0bae1c9d1acb5ccf8dba8028f1','7adc4c8c819d4dc60a2aa8b787f72b048d3083aa82157aa6456bcacf2e483390'):raise ValueError('Unexpected bridge source hash')
 def take(begin,end):return src[src.index(begin):src.index(end,src.index(begin))]
 sections=[take('static inline uint16_t bc_f32_to_f16','static inline float bc_load_half'), 'typedef struct bc_pipe_s bc_pipe;\n'+take('#define BC_MAX_SLOTS','typedef struct {\n    bc_obj base;\n    bc_dev *dev;\n    bc_dispatch *ops;'), take('typedef struct { uint32_t n_rows, n_heads, head_dim, head_stride;','typedef struct { uint32_t n, n_rows, row_bytes;'),take('static inline void bc_np_cos_sin','// ---- Kernel execution'),take('static void bc_run_kv_store','static void bc_run_swiglu')]
 wrap='''

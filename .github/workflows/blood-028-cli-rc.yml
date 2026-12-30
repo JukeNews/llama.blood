@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -164,7 +164,7 @@ jobs:
           '@ | py -3.12 -
           if ($LASTEXITCODE -ne 0) { throw 'Windows CLI RC package failed' }
       - name: Upload only one temporary RC zip
-        uses: actions/upload-artifact@cf430e030dd5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: llama-blood-windows-x64-experimental-rc
           path: ${{ runner.temp }}/LlamaBlood-1.0.0-Windows-x64-experimental-rc.zip

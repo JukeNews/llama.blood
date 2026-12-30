@@ -16,19 +16,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
           lfs: false
           submodules: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /workspace.blood
-            /package.lock
-            /cli/
-            /src/
-            /gate0/
-            /gate1/
-            /server/
-            /.proof/windows-028-cpu/
       - name: Verify exact .28 owner-main base, staged CPU-only source, native CLI and model-free tests
         shell: pwsh
         run: |
@@ -44,7 +34,7 @@ jobs:
           $env:PROOF_DUMPBIN = (Get-Command dumpbin.exe -CommandType Application | Select-Object -First 1).Source
           if (-not [IO.File]::Exists($env:PROOF_CLANG) -or -not [IO.File]::Exists($env:PROOF_LLD) -or -not [IO.File]::Exists($env:PROOF_DUMPBIN)) { throw 'Preinstalled native C compiler/linker unavailable' }
           @'
-          import ctypes, hashlib, json, os, pathlib, re, shutil, stat, struct, subprocess, sys, tempfile, zipfile
+          import ctypes, hashlib, importlib.util, json, os, pathlib, re, shutil, stat, struct, subprocess, sys, tempfile, zipfile
           sys.stdout.reconfigure(encoding="utf-8",errors="backslashreplace")
           sys.stderr.reconfigure(encoding="utf-8",errors="backslashreplace")
           from ctypes import wintypes
@@ -74,71 +64,80 @@ jobs:
           missing=[n for n in libs if not any((p/n).is_file() for p in search)]
           check(not missing,"Required preinstalled SDK libraries missing: "+",".join(missing))
           print("SDK_LIBRARIES",len(libs))
-          checkout=pathlib.Path.cwd()
+          checkout=pathlib.Path.cwd().resolve()
           base="e52fc5a6533102ed12169b9258b018a29076bc4e"
-          proof_prefix=".proof/windows-028-cpu/"
+          expected_owner_tree="2d36d0814e9f3b0cc28ad9443e3acd6d7d84b68d"
+          head=os.environ.get("GITHUB_SHA","")
+          check(re.fullmatch(r"[0-9a-f]{40}",head) is not None,"Missing exact proof commit ID")
+          proof_prefix=".proof/windows-028-cpu"
           def blob(data):return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
           source_pins={"workspace.blood":"a9d642e5b94c314f205ab6f8b0ce6b0a36983c92","package.lock":"7026ef0f4816c7decdc06923b6b154a88ee65ea0","cli/main.blood":"acea97cd39426e1ac015380e20ff53657d73a2b1","cli/package.blood":"7e0fa355d287fee5a61bc9fb8e9dcbed498d212c","src/main.blood":"7ddaf63fb5ce25b2c63fcf888872ecf1282b879c","src/package.blood":"f63a9a06cebf9225e5982ebb9092aabbb70e3f3f","src/metal_bridge.h":"2c31fd9ca345568c132af5c1a0fa13fc6405a413","src/metal.blood":"0971d5294a6c49586ee472d574d28862e156f118","server/main.blood":"7a7bea0aeab2d8db4fe258521afef521820454d3"}
-          proof_pins={".proof/windows-028-cpu/src/win_bridge.c":"80719e5572a38f64b5e077af59fe9e7f8803cabc",".proof/windows-028-cpu/src/package.blood":"518389f1da4e5e001e80043150096b0fe8710f45",".proof/windows-028-cpu/tests/check_windows_cpu_fp16.py":"f52f8076bc41813d98f173e0dbc5fc222ebe9d11",".proof/windows-028-cpu/tests/check_windows_cpu_kvstore.py":"c25244bb7ba4488697bbccb6b363d7edf7681ca2",".proof/windows-028-cpu/tests/windows_sparse_map_probe.c":"8dc3153082a005e3444a9bc1aa9c17af89a09208",".proof/windows-028-cpu/tests/windows_pool_generation_probe.c":"0269946f1d9393f36a97af0dca1ad1e803ae794f",".proof/windows-028-cpu/tests/run_windows_synthetic_probes.py":"0a08574a05d2918e5aac6dca0508c723597b5189",".proof/windows-028-cpu/tests/check_028_current_main_cli_smoke.py":"5b09a77191a5a5d0971e2876ffd64b40bd8444cd",".proof/windows-028-cpu/tests/tiny_graph/baseline.json":"1f53ec0f8b51d1a7f8c4e1b787aa585ee6e39812",".proof/windows-028-cpu/tests/tiny_graph/tiny_gguf.py":"fdbad0e1b03a5f0d27f74c16b125b822cd796e38",".proof/windows-028-cpu/tests/tiny_graph/tiny_oracle.py":"22f4c9a6dcf1940509379f20db30b871e34ed82e",".proof/windows-028-cpu/tests/tiny_graph/run_tiny_cli.py":"e7bddc48107c4b3bcd0055666ae6ea92b315b0a0"}
-          for name,pin in {**source_pins,**proof_pins}.items():
-              # This older .28 tree has no LF checkout policy. Verify committed bytes, not CRLF checkout representation.
-              actual=subprocess.check_output(["git","show","HEAD:"+name],cwd=checkout)
-              check(blob(actual)==pin,"Unexpected committed public source "+name)
-              check(subprocess.check_output(["git","rev-parse","HEAD:"+name],cwd=checkout,text=True).strip()==pin,"Unexpected branch blob "+name)
-          check(not (checkout/"src/win_bridge.c").exists() and b"windows: Link" not in (checkout/"src/package.blood").read_bytes(),"Owner manifest not original")
-          subprocess.run(["git","diff","--quiet","HEAD","--","workspace.blood","package.lock","cli","src","gate0","gate1","server"],cwd=checkout,check=True)
-          source_paths=("workspace.blood","package.lock","cli","src","gate0","gate1","server")
-          tree=subprocess.check_output(["git","ls-tree","-r","-z","--full-tree",base,"--",*source_paths],cwd=checkout)
-          expected={}
-          prefixes={}
-          for row in tree.split(b"\0"):
-              if not row:continue
-              meta,name=row.split(b"\t",1)
-              mode,kind,gitsha=meta.decode("ascii").split()
-              n=name.decode("ascii");bits=n.split("/")
-              check(mode in ("100644","100755") and kind=="blob" and all(re.fullmatch(r"[A-Za-z0-9_.-]+",b) and b not in (".","..") and not b.endswith(".") and b.split(".")[0].upper() not in ("CON","PRN","AUX","NUL",*["COM"+str(k) for k in range(10)],*["LPT"+str(k) for k in range(10)]) for b in bits),"Unsafe source Git path")
-              for i in range(1,len(bits)+1):
-                  prefix="/".join(bits[:i]);low=prefix.casefold()
-                  check(low not in prefixes or prefixes[low]==prefix,"Source Git case collision")
-                  prefixes[low]=prefix
-              check(n not in expected,"Duplicate source Git entry")
-              expected[n]=gitsha
-          check("src/win_bridge.c" not in expected and expected["src/package.blood"]==source_pins["src/package.blood"],"Original current main manifest changed")
+          proof_inventory=[{"path":".proof/windows-028-cpu/src/win_bridge.c","mode":"100644","sha":"80719e5572a38f64b5e077af59fe9e7f8803cabc"},{"path":".proof/windows-028-cpu/src/package.blood","mode":"100644","sha":"518389f1da4e5e001e80043150096b0fe8710f45"},{"path":".proof/windows-028-cpu/tests/check_windows_cpu_fp16.py","mode":"100644","sha":"f52f8076bc41813d98f173e0dbc5fc222ebe9d11"},{"path":".proof/windows-028-cpu/tests/check_windows_cpu_kvstore.py","mode":"100644","sha":"c25244bb7ba4488697bbccb6b363d7edf7681ca2"},{"path":".proof/windows-028-cpu/tests/windows_sparse_map_probe.c","mode":"100644","sha":"8dc3153082a005e3444a9bc1aa9c17af89a09208"},{"path":".proof/windows-028-cpu/tests/windows_pool_generation_probe.c","mode":"100644","sha":"0269946f1d9393f36a97af0dca1ad1e803ae794f"},{"path":".proof/windows-028-cpu/tests/run_windows_synthetic_probes.py","mode":"100644","sha":"0a08574a05d2918e5aac6dca0508c723597b5189"},{"path":".proof/windows-028-cpu/tests/check_028_current_main_cli_smoke.py","mode":"100644","sha":"5b09a77191a5a5d0971e2876ffd64b40bd8444cd"},{"path":".proof/windows-028-cpu/tests/tiny_graph/baseline.json","mode":"100644","sha":"1f53ec0f8b51d1a7f8c4e1b787aa585ee6e39812"},{"path":".proof/windows-028-cpu/tests/tiny_graph/tiny_gguf.py","mode":"100644","sha":"fdbad0e1b03a5f0d27f74c16b125b822cd796e38"},{"path":".proof/windows-028-cpu/tests/tiny_graph/tiny_oracle.py","mode":"100644","sha":"22f4c9a6dcf1940509379f20db30b871e34ed82e"},{"path":".proof/windows-028-cpu/tests/tiny_graph/run_tiny_cli.py","mode":"100644","sha":"e7bddc48107c4b3bcd0055666ae6ea92b315b0a0"},{"path":".proof/windows-028-cpu/stage/git_stage.py","mode":"100644","sha":"cb4e230a7888a9e3c774fa2cfad3652b2dedcbd7"},{"path":".proof/windows-028-cpu/stage/owner-main-tree-inventory.json","mode":"100644","sha":"9bbd01ea5652205c5f3fbf4bc7b846d2667a5b8b"}]
+          helper_rel=".proof/windows-028-cpu/stage/git_stage.py"
+          helper_sha="86fdcbd2efdc7d753e0bfd41a2a5c0610a79745422f337ab6a28538c1c080293"
+          helper_blob="cb4e230a7888a9e3c774fa2cfad3652b2dedcbd7"
+          inventory_rel=".proof/windows-028-cpu/stage/owner-main-tree-inventory.json"
+          inventory_sha="71ec5caad1e0f49bcaacdaad53fe34ba33ae5409be733d191db0110c6a1373f7"
+          inventory_blob="9bbd01ea5652205c5f3fbf4bc7b846d2667a5b8b"
+          keep={"PATH","PATHEXT","SYSTEMROOT","WINDIR","SYSTEMDRIVE","COMSPEC","TEMP","TMP","TMPDIR","HOME","USERPROFILE","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","LANG","LC_ALL"}
+          boot_env={k:v for k,v in os.environ.items() if k.upper() in keep}
+          boot_env.update(GIT_NO_REPLACE_OBJECTS="1",GIT_NO_LAZY_FETCH="1",GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_SYSTEM=os.devnull,GIT_CONFIG_COUNT="1",GIT_CONFIG_KEY_0="protocol.allow",GIT_CONFIG_VALUE_0="never",GIT_ALLOW_PROTOCOL="",GIT_PROTOCOL_FROM_USER="0",GIT_TERMINAL_PROMPT="0",GIT_OPTIONAL_LOCKS="0")
+          git_exe=shutil.which("git.exe") or shutil.which("git")
+          check(bool(git_exe),"Git absent")
+          def boot(*args):
+              return subprocess.check_output([git_exe,"--no-replace-objects","-C",str(checkout),*args],env=boot_env,timeout=30)
+          check(pathlib.Path(boot("rev-parse","--show-toplevel").decode("utf-8").strip()).resolve()==checkout and boot("rev-parse","HEAD").decode().strip()==head,"Wrong proof checkout identity")
           with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as d:
               tmp=pathlib.Path(d);archive=tmp/"blood.zip";stage=tmp/"tool"
-              proof_root=tmp/"exact proof bytes";proof_root.mkdir()
-              for name,pin in proof_pins.items():
-                  check(name.startswith(proof_prefix),"Unsafe proof prefix")
-                  rel=name[len(proof_prefix):];pieces=rel.split("/")
-                  check(all(re.fullmatch(r"[A-Za-z0-9_.-]+",q) and q not in (".","..") for q in pieces),"Unsafe proof path")
-                  actual=subprocess.check_output(["git","show","HEAD:"+name],cwd=checkout)
-                  check(blob(actual)==pin,"Unexpected committed proof source "+name)
-                  target=proof_root.joinpath(*pieces);target.parent.mkdir(parents=True,exist_ok=True)
-                  with target.open("xb") as f:f.write(actual)
-              print("EXACT_PROOF_BLOBS",len(proof_pins))
-              srczip=tmp/"committed-source.zip"
-              subprocess.run(["git","archive","--format=zip","-o",str(srczip),base,"--",*source_paths],cwd=checkout,check=True)
-              workspace=tmp/"CLI-only source tést 文";workspace.mkdir()
-              with zipfile.ZipFile(srczip) as z:
-                  found=set()
-                  for ent in z.infolist():
-                      name=ent.filename.rstrip("/")
-                      if ent.is_dir():
-                          check(name.casefold() in prefixes and prefixes[name.casefold()]==name,"Unexpected source ZIP directory")
-                          continue
-                      check(name in expected and name not in found and stat.S_IFMT((ent.external_attr>>16)&0xffff) in (0,stat.S_IFREG),"Unexpected source ZIP member")
-                      data=z.read(ent);check(blob(data)==expected[name],"Source archive Git blob mismatch")
-                      dst=workspace.joinpath(*name.split("/"));dst.parent.mkdir(parents=True,exist_ok=True)
-                      with dst.open("xb") as f:f.write(data)
-                      found.add(name)
-                  check(found==set(expected),"Incomplete source archive")
+              trusted=tmp/"exact_stager";trusted.mkdir()
+              helper_bytes=boot("show","HEAD:"+helper_rel)
+              check(hashlib.sha256(helper_bytes).hexdigest()==helper_sha and blob(helper_bytes)==helper_blob,"Staging helper pin mismatch")
+              helper_file=trusted/"git_stage.py"
+              with helper_file.open("xb") as f:f.write(helper_bytes)
+              spec=importlib.util.spec_from_file_location("git_stage",helper_file);check(spec is not None and spec.loader is not None,"Cannot load exact stager")
+              stager=importlib.util.module_from_spec(spec);sys.modules[spec.name]=stager;spec.loader.exec_module(stager)
+              reader=stager.Reader(checkout)
+              check(reader.git("rev-parse","HEAD").decode().strip()==head,"Stager source identity changed")
+              reader.git("merge-base","--is-ancestor",base,head)
+              proof_commit_raw=reader.git("cat-file","commit",head)
+              check(hashlib.sha1(b"commit "+str(len(proof_commit_raw)).encode()+b"\0"+proof_commit_raw).hexdigest()==head,"Proof raw commit mismatch")
+              proof_tree=reader.git("rev-parse",head+"^{tree}").decode().strip()
+              # Pin every proof file including the staging helper and 66-entry original inventory.
+              # Git object checkout may contain CRLF; never use those working-tree bytes.
+              proof_stage=tmp/"exact proof bytes"
+              proof_rec=stager.stage_exact(checkout,head,proof_stage,roots=(proof_prefix,),expected_tree=proof_tree,expected_inventory=proof_inventory)
+              check(proof_rec["files"]==len(proof_inventory) and proof_rec["raw_selected_tree_hashes_verified"] and proof_rec["inventory_pinned"],"Incomplete proof raw stage")
+              proof_root=proof_stage/".proof/windows-028-cpu"
+              iv=proof_stage/inventory_rel
+              ivbytes=iv.read_bytes()
+              check(hashlib.sha256(ivbytes).hexdigest()==inventory_sha and blob(ivbytes)==inventory_blob,"Owner inventory pin mismatch")
+              main_inv=json.loads(ivbytes.decode("utf-8"))
+              check(main_inv["commit"]==base and main_inv["tree"]==expected_owner_tree and len(main_inv["files"])==66,"Wrong pinned owner inventory")
+              for name,pin in source_pins.items():
+                  check(blob(reader.git("show",base+":"+name))==pin and blob(reader.git("show",head+":"+name))==pin,"Owner source Git blob differs")
+              # Checkout may intentionally have CRLF representation. Snapshot actual bytes before work;
+              # raw Git object stage above/below is the authoritative source, not checkout EOL.
+              tracked_paths=[r["path"] for r in main_inv["files"]]+[r["path"] for r in proof_inventory]
+              def snapshot_checkout():
+                  result={}
+                  for name in tracked_paths:
+                      file=checkout/name;s=file.lstat()
+                      check(stat.S_ISREG(s.st_mode) and not stat.S_ISLNK(s.st_mode),"Checkout file not ordinary")
+                      result[name]=digest(file)
+                  return result
+              checkout_before=snapshot_checkout()
+
+              workspace=tmp/"CLI-only source tést 文"
+              stage_rec=stager.stage_exact(checkout,base,workspace,expected_tree=expected_owner_tree,expected_inventory=main_inv["files"])
+              check(stage_rec["files"]==66 and stage_rec["total_bytes"]==560470 and stage_rec["all_exact_git_blobs"] and stage_rec["raw_selected_tree_hashes_verified"] and stage_rec["inventory_pinned"],"Incomplete exact owner source stage")
+              print("DIRECT_RAW_STAGES",json.dumps({"owner_commit":base,"owner_tree":expected_owner_tree,"owner_files":stage_rec["files"],"owner_bytes":stage_rec["total_bytes"],"proof_commit":head,"proof_tree":proof_tree,"proof_files":proof_rec["files"],"raw_tree_hashes":True,"exact_inventory":True,"replace_disabled":True,"lazy_fetch_disabled":True}))
               check(not (workspace/"src/win_bridge.c").exists(),"Base has Windows bridge")
               for n in ("src/package.blood","src/win_bridge.c"):
                   (workspace/n).write_bytes((proof_root/n).read_bytes())
               check(digest(workspace/"src/win_bridge.c")=="ab45a897c015b2a1e7529268e7756db6950ade092f759a31ae71671bb5141d01","Private bridge hash mismatch")
               check(blob((workspace/"src/package.blood").read_bytes())=="518389f1da4e5e001e80043150096b0fe8710f45","Private staged manifest mismatch")
               check(blob((workspace/"server/main.blood").read_bytes())==source_pins["server/main.blood"],"Server source changed")
-              print("STAGED_EXACT_MAIN",json.dumps({"base":base,"committed_files":len(expected),"overlay_files":2,"owner_manifest_unchanged":True,"server_source_unchanged":True,"server_target_built":False}))
+              print("STAGED_EXACT_MAIN",json.dumps({"base":base,"committed_files":stage_rec["files"],"overlay_files":2,"owner_manifest_unchanged":True,"server_source_unchanged":True,"server_target_built":False}))
               tests=workspace/"tests";tests.mkdir(exist_ok=True)
               for n in ("check_windows_cpu_fp16.py","check_windows_cpu_kvstore.py","windows_sparse_map_probe.c","windows_pool_generation_probe.c","run_windows_synthetic_probes.py"):
                   shutil.copyfile(proof_root/"tests"/n,tests/n)
@@ -265,7 +264,7 @@ jobs:
               check(len(rows)==4,"Missing native export ordinal evidence")
               build_receipt=pathlib.Path(os.environ["RUNNER_TEMP"])/"llama-028-owner-main-build-receipt.json"
               native_receipt=pathlib.Path(os.environ["RUNNER_TEMP"])/"llama-028-owner-main-tiny-native.json"
-              rec={"source_base":base,"bridge_sha256":digest(workspace/"src/win_bridge.c"),"header_sha256":digest(workspace/"src/metal_bridge.h"),"lock_sha256":expected_files["package.lock"],"compiler_sha256":pins["bin/blood.exe"][1],"compiler_banner":banner.strip(),"official_archive_sha256":digest(archive),"native_c_tests":result,"products":products,"server_built":False,"persistent_cache":False,"public_weights_downloaded":False,"strict_upstream_025_import_equivalence":False,"success":False}
+              rec={"source_base":base,"owner_raw_stage":stage_rec,"proof_raw_stage":proof_rec,"bridge_sha256":digest(workspace/"src/win_bridge.c"),"header_sha256":digest(workspace/"src/metal_bridge.h"),"lock_sha256":expected_files["package.lock"],"compiler_sha256":pins["bin/blood.exe"][1],"compiler_banner":banner.strip(),"official_archive_sha256":digest(archive),"native_c_tests":result,"products":products,"server_built":False,"persistent_cache":False,"public_weights_downloaded":False,"strict_upstream_025_import_equivalence":False,"success":False}
               build_receipt.write_text(json.dumps(rec,indent=2,sort_keys=True)+"\n",encoding="utf-8")
               subprocess.run([sys.executable,str(proof_root/"tests/check_028_current_main_cli_smoke.py"),str(out_exe),os.environ["PROOF_DUMPBIN"],str(checkout)],cwd=tmp,env=env,check=True,timeout=60)
               # Independent baseline original tiny synthetic fixtures; public NumPy wheel hash pinned.
@@ -290,7 +289,13 @@ jobs:
               build_receipt.write_text(json.dumps(rec,indent=2,sort_keys=True)+"\n",encoding="utf-8")
               print("TINY_028_PASS",json.dumps({"actual_process_observations":len(nr["results"]),"receipt_sha256":digest(native_receipt),"cleanup_complete":True,"trained_model":False,"server":False,"persistent_kv_cache":False}))
 
-              subprocess.run(["git","diff","--quiet","HEAD","--","workspace.blood","package.lock","cli","src","gate0","gate1","server"],cwd=checkout,check=True)
+              check(snapshot_checkout()==checkout_before,"Original checkout byte snapshot changed")
+              for row in stage_rec["entries"]:
+                  if row["path"]!="src/package.blood":
+                      check(digest(workspace/row["path"])==row["sha256"],"Staged original source changed")
+              check(digest(workspace/"src/win_bridge.c")==rec["bridge_sha256"] and digest(workspace/"src/package.blood")==expected_files["src/package.blood"],"Staged CPU overlay changed")
+              rec["checkout_byte_snapshot_unchanged"]=True;rec["original_stage_bytes_unchanged"]=True
+
               check(not (checkout/"src/win_bridge.c").exists() and b"windows: Link" not in (checkout/"src/package.blood").read_bytes(),"Owner main checkout unexpectedly changed")
               rec["success"]=True
               build_receipt.write_text(json.dumps(rec,indent=2,sort_keys=True)+"\n",encoding="utf-8")

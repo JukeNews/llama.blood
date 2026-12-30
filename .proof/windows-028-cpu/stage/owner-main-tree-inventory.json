@@ -1,0 +1,402 @@
+{
+  "commit": "e52fc5a6533102ed12169b9258b018a29076bc4e",
+  "tree": "2d36d0814e9f3b0cc28ad9443e3acd6d7d84b68d",
+  "files": [
+    {
+      "path": "cli/main.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "acea97cd39426e1ac015380e20ff53657d73a2b1"
+    },
+    {
+      "path": "cli/package.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7e0fa355d287fee5a61bc9fb8e9dcbed498d212c"
+    },
+    {
+      "path": "gate0/check.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a7df861a1ded7aad0a296ab980c0a95bd86ff01"
+    },
+    {
+      "path": "gate0/kernel_run.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2993f5e0fa7a80bb53cf89246b831a15f024e91e"
+    },
+    {
+      "path": "gate0/main.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b239f29269364b1152d1d478986cb05cfd2a2a21"
+    },
+    {
+      "path": "gate0/make_fixtures.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "20eb1130de341942e130eccd89a3c1b195296851"
+    },
+    {
+      "path": "gate0/model_run.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d3d6f013c7d1d58e58d76f0393d7da1d572e977c"
+    },
+    {
+      "path": "gate0/package.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a5bc8226aabd2fdb60a7a20b9a1cc3528bb4980"
+    },
+    {
+      "path": "gate1/kernel_run.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aa79a52bc6f894988d1bb8f9aa975395abf2e92b"
+    },
+    {
+      "path": "gate1/main.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a8739f4d186c3ed8350bbf64edac1857958658d1"
+    },
+    {
+      "path": "gate1/package.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8fe1aa1c843d7f06f8931e1c38e2447035f81ca1"
+    },
+    {
+      "path": "package.lock",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7026ef0f4816c7decdc06923b6b154a88ee65ea0"
+    },
+    {
+      "path": "server/api_anthropic.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9fc2b7ae7753e08dee9d901810d0d553ec9dd2ad"
+    },
+    {
+      "path": "server/api_openai.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "34acd6b2f1db0530ec6cea65003f90f29eb0c876"
+    },
+    {
+      "path": "server/engine.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d1af111f732a0b7b3ab8b1d699a3c5b11acfeff"
+    },
+    {
+      "path": "server/kvstore.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5aff04bb412b762b781cae74296cc3c241db6c28"
+    },
+    {
+      "path": "server/kvstore_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a569ebb7d7d6b2c0064bac4a10a2b81fda3166e4"
+    },
+    {
+      "path": "server/main.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a7bea0aeab2d8db4fe258521afef521820454d3"
+    },
+    {
+      "path": "server/package.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40950dd1a5643b4f0f2230677ab1f4809335faed"
+    },
+    {
+      "path": "server/reply.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "12b186dafd764dc1afe0890b0d1c8d0bbb6e35e6"
+    },
+    {
+      "path": "server/request.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f6d060d93b32884839ed452894f84584e15a40d1"
+    },
+    {
+      "path": "server/routes.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61a995225bcd2de1f0723bac2efd51ebb6df9f98"
+    },
+    {
+      "path": "server/server_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "021fec87f9803571fcecb4670d7c75f0f2782c50"
+    },
+    {
+      "path": "server/tools.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "80ea8ce9d33dd9a4349ca64f4e0e8d8d60e9f132"
+    },
+    {
+      "path": "src/chat.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "04441e5dd01e363f8e37362f23d711c902ec3af2"
+    },
+    {
+      "path": "src/chat_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "919f90e4bc14ff35a2d5e62ca375ee86c3e8cd51"
+    },
+    {
+      "path": "src/cuda_bridge.c",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3596f208acb15baf69c435df56cc359ffea51a1c"
+    },
+    {
+      "path": "src/demo.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c80b19d74c9ce63b7e045fcda46ee6c94a8b39cc"
+    },
+    {
+      "path": "src/enc_attn.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a5ebe1cc12460d41fb194f31e4cd47d836eb2ee5"
+    },
+    {
+      "path": "src/enc_attn_tail.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da6364fbf134cc5a765c886a155ce93558fe515c"
+    },
+    {
+      "path": "src/enc_matmul.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4788e95716788bf05b50b78b176d4252175188e6"
+    },
+    {
+      "path": "src/enc_matmul_pre.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08430baee56867e64290870423b460b5c9073f80"
+    },
+    {
+      "path": "src/enc_ops.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff15358663c54d5a79c778fb71fa4c9d67f6ba7c"
+    },
+    {
+      "path": "src/gguf_loader.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2b3e31951645df85798d98c70b0c2a5810481127"
+    },
+    {
+      "path": "src/graph.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f2c8f3e23f9594d0069dcc565484058c282c1311"
+    },
+    {
+      "path": "src/graph_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "66ba71470529a7650e45cc052f444a16873d4871"
+    },
+    {
+      "path": "src/kernel_api.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ae8303f64464a24a69a09f587f31ca884d4381d1"
+    },
+    {
+      "path": "src/kernels/attn_prefix.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7bedf1c095079e99956cd4e9fe91d00c077399af"
+    },
+    {
+      "path": "src/kernels/attn_tail.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "508f13304d0ece6c0ff185e2327eb0ea712564a9"
+    },
+    {
+      "path": "src/kernels/common.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "22c06091aba87bca6bab3f4a31891ad50aa8fbac"
+    },
+    {
+      "path": "src/kernels/cuda/attn.cu",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f17fec15143f1d271debdb795de6a0c5efd8d779"
+    },
+    {
+      "path": "src/kernels/cuda/common.cuh",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "81c6baf6a3e529ae7e5523205fdae8a198606a1b"
+    },
+    {
+      "path": "src/kernels/cuda/matmul.cu",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dd9afe1349b5875c3e07ea897f60e96695ddb178"
+    },
+    {
+      "path": "src/kernels/cuda/ops.cu",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5aca968ff00e7c23490cbd769ae31b2eef8a9875"
+    },
+    {
+      "path": "src/kernels/cuda/tensor.cuh",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e82064668517b62c767ef0d24415eb723aca101d"
+    },
+    {
+      "path": "src/kernels/matmul_dec.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2fce372a232bd2ce9f5a9f5cc41627f77adcea4a"
+    },
+    {
+      "path": "src/kernels/matmul_pre.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0695ec0378e28c3a895b77fe41045b57154a45de"
+    },
+    {
+      "path": "src/kernels/ops.metal",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "005cfbb01b525ede652f326147e287150cdeddab"
+    },
+    {
+      "path": "src/kvblock_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0df88cf9194c5fdf73dc965f567ddda66e35542c"
+    },
+    {
+      "path": "src/main.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7ddaf63fb5ce25b2c63fcf888872ecf1282b879c"
+    },
+    {
+      "path": "src/metal.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0971d5294a6c49586ee472d574d28862e156f118"
+    },
+    {
+      "path": "src/metal_bridge.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2c31fd9ca345568c132af5c1a0fa13fc6405a413"
+    },
+    {
+      "path": "src/metal_bridge.m",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1699ea2b494a1eca601d1af92be4b001db1a6216"
+    },
+    {
+      "path": "src/metal_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "800de4b1d5ee7917eb8f666455b4e06576c7731d"
+    },
+    {
+      "path": "src/model.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5af21d96f64d502a5e95d5e94ea66d14e81a08ac"
+    },
+    {
+      "path": "src/model_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "70e12b96af679db0af5e9f9b8b3024ed2683a83c"
+    },
+    {
+      "path": "src/package.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f63a9a06cebf9225e5982ebb9092aabbb70e3f3f"
+    },
+    {
+      "path": "src/qwen_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b0a6edfd8e979525644295970dc0975e29f1d725"
+    },
+    {
+      "path": "src/sampler.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "273fccd01eb5cbf420f9b1953e8eb185a0745b76"
+    },
+    {
+      "path": "src/sampler_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a51a77c421ff669fb754e404429f4afe614d05c2"
+    },
+    {
+      "path": "src/scheduler.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8483257b1fb53f80c23cb04bf4f286d9139e2f8e"
+    },
+    {
+      "path": "src/scheduler_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b454b537edc388771f232aca88fe3fa07732a34"
+    },
+    {
+      "path": "src/tokenizer.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "636628b08989a4d5eecf2dcbb4c4afe797f6fb36"
+    },
+    {
+      "path": "src/tokenizer_tests.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b666738b8ac4fd5c2a6409a5bc4ffdbb413bdf4"
+    },
+    {
+      "path": "src/unicode_tables.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "67d9a9f56674e7f26ce07d1a03879de07893ef2d"
+    },
+    {
+      "path": "workspace.blood",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9d642e5b94c314f205ab6f8b0ce6b0a36983c92"
+    }
+  ]
+}

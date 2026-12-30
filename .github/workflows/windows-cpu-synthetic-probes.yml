@@ -1,0 +1,51 @@
+name: Windows CPU synthetic mapping and worker generation proof
+on:
+  push:
+    branches:
+      - experiment/upstream-025-windows-cpu-synthetic-probes-fixed
+    paths:
+      - 'src/win_bridge.c'
+      - 'tests/windows_sparse_map_probe.c'
+      - 'tests/windows_pool_generation_probe.c'
+      - 'tests/run_windows_synthetic_probes.py'
+      - '.github/workflows/windows-cpu-synthetic-probes.yml'
+permissions:
+  contents: read
+jobs:
+  native-probes:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/upstream-025-windows-cpu-synthetic-probes-fixed'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: core.eol
+      GIT_CONFIG_VALUE_1: lf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Compile exact bridge and test synthetic sparse mapping and shared worker pool
+        id: probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $receipt = Join-Path $env:RUNNER_TEMP 'llama-synthetic-proof.json'
+          python -B tests/run_windows_synthetic_probes.py $receipt
+          if ($LASTEXITCODE -ne 0) { throw 'One or more synthetic probes failed or blocked' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: llama-windows-synthetic-proof
+          path: ${{ runner.temp }}/llama-synthetic-proof.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Gate on complete actual probe results
+        if: steps.probe.outcome != 'success'
+        shell: pwsh
+        run: throw 'Synthetic probe gate failed; review actual receipt'

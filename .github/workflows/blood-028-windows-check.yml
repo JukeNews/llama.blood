@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -37,7 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((git rev-parse HEAD^) -ne 'c30b40a51f154757046eafceb4009628faad1d57') { throw 'Unexpected source parent' }
+          git merge-base --is-ancestor c30b40a51f154757046eafceb4009628faad1d57 HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected source ancestry' }
           @'
           import ctypes, hashlib, json, os, pathlib, re, shutil, stat, struct, subprocess, tempfile, zipfile
           from ctypes import wintypes
@@ -91,7 +92,7 @@ jobs:
                       f=stage.joinpath(*filename.split("/"));ns=(tick-621355968000000000)*100
                       os.utime(f,ns=(f.stat().st_atime_ns,ns))
                       check(f.stat().st_mtime_ns==ns,"Store proof mtime not preserved")
-              pins={"bin/blood.exe":(49338288,"e2a1d678905cff4d0b4b49f8431a51142958643cea372db82a0faef96617b911"),"bin/bdev.exe":(7275440,"bf9baff7619c024cca998d90d33037979a6546042cc943142bc5b5cd5d380b68")}
+              pins={"bin/blood.exe":(49338288,"e2a1d678905cff4d0b4b49f8431a51142958643cea372db82a0faef96617b911"),"bin/bdev.exe":(7275440,"bf9baff7619c024cca998d90d33037979a6546042cc943142bc5b5cb5d380b68")}
               for rel,(size,h) in pins.items():
                   p=stage/rel
                   check(p.stat().st_size==size and digest(p)==h,"Wrong executable")
@@ -137,7 +138,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false

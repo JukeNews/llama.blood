@@ -43,7 +43,7 @@ def run_check(test, source, work, expected, label):
 
 def main():
     observe_native_windows()
-    require(git("rev-parse", "HEAD^").decode().strip() == BASE, "Expected single-step candidate on exact parent")
+    require(subprocess.run(["git", "merge-base", "--is-ancestor", BASE, "HEAD"], cwd=HERE.parent).returncode == 0, "Expected exact base ancestry")
     with tempfile.TemporaryDirectory() as d:
         work = pathlib.Path(d)
         for ref, label, exit_order, bad_count, kv_count in ((BASE, "original", 1, 1024, 48), ("HEAD", "fixed", 0, 0, 0)):

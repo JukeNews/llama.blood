@@ -1,0 +1,51 @@
+name: One authorized real public GGUF mapping-only check
+on:
+  push:
+    branches:
+      - experiment/upstream-025-windows-cpu-real-mapping-once
+    paths:
+      - 'tests/windows_real_gguf_mapping_probe.c'
+      - 'tests/run_windows_real_gguf_mapping.py'
+      - '.github/workflows/windows-cpu-real-mapping-once.yml'
+permissions:
+  contents: read
+jobs:
+  mapping-only:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/upstream-025-windows-cpu-real-mapping-once'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: core.eol
+      GIT_CONFIG_VALUE_1: lf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: One bounded anonymous public model mapping only after resource preflight
+        id: run
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $receipt = Join-Path $env:RUNNER_TEMP 'llama-real-mapping-proof.json'
+          python -B tests/run_windows_real_gguf_mapping.py $receipt
+          if ($LASTEXITCODE -ne 0) { throw 'One-time mapping proof blocked or failed; no retry' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: llama-real-mapping-receipt-only
+          path: ${{ runner.temp }}/llama-real-mapping-proof.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Require complete mapping proof and cleanup
+        if: steps.run.outcome != 'success'
+        shell: pwsh
+        run: throw 'Mapping incomplete; inspect receipt; no automatic retry'

@@ -1,0 +1,87 @@
+name: Experimental Blood 0.0.28 migration probe
+on:
+  push:
+    branches: ['experiment/blood-028-migration-probe']
+    paths:
+      - 'workspace.blood'
+      - '.github/workflows/blood-028-migration-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-only:
+    if: github.repository == 'JukeNews/llama.blood'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /workspace.blood
+            /package.lock
+            /cli/
+            /src/
+            /gate0/
+            /gate1/
+            /server/
+      - name: Verify official compiler, resolve only public package dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = a24ab73cdda1a99ee626b07e74e67945bd208e31
+          work="$(mktemp -d "$RUNNER_TEMP/blood-migration-XXXXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/tool" "$work/home" "$work/cache" "$work/pkgs"
+          export HOME="$work/home" XDG_CACHE_HOME="$work/cache" BLOOD_PKG_CACHE="$work/pkgs"
+          export BLOOD_TOOLCHAIN=local BLOOD_TOOLCHAIN_AUTO=0
+          unset BLOOD_PKG_OFFICIAL_REPO BLOOD_OFFLINE BLOOD_RELEASE_REPO BLOOD_TOOLCHAIN_REPO || true
+          curl --proto '=https' --tlsv1.2 --location --fail --silent --show-error --retry 2 \
+            'https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz' \
+            -o "$work/tool.tgz"
+          echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  $work/tool.tgz" | sha256sum -c -
+          tar -xzf "$work/tool.tgz" -C "$work/tool"
+          b="$work/tool/blood"
+          echo "988ce52183d0709b86602a9cc49d8a83282b25a636c196c384806868568cba10  $b" | sha256sum -c -
+          "$b" --version | grep -Fx 'blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)'
+          # Package-only network phase: no application executable, tests, weights or services.
+          "$b" pkg update
+          "$b" pkg fetch
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          s = Path('package.lock').read_text()
+          blocks = re.findall(r'LockedDep\s*\{([^}]+)\}', s, flags=re.S)
+          expected = {'gguf', 'html', 'http', 'schedule', 'tls', 'tls.io'}
+          names = set()
+          for block in blocks:
+              def field(n):
+                  m = re.search(r'\b' + n + r'\s*:\s*"([^"]+)"',block)
+                  return m.group(1) if m else None
+              name = field('name')
+              assert name and field('url') == 'https://github.com/anomalyco/blood.git'
+              assert field('commit') == 'c3b7430d145ebedb7248e0b92a86780d14c8c211', name
+              assert re.fullmatch(r'blake3:[0-9a-f]{64}', field('hash') or ''), name
+              if name in ('gguf', 'http'):
+                  assert field('ref') == 'refs/tags/v0.0.28', name
+              names.add(name)
+          assert expected <= names, names
+          print('VERIFIED_LOCK_BEGIN')
+          print(s)
+          print('VERIFIED_LOCK_END')
+          PY
+          # Do not contact external repositories beyond the completed package-only step.
+          export BLOOD_OFFLINE=1
+          "$b" --db "$work/db" rewrite --to 0.0.28 --from 0.0.26
+          "$b" --db "$work/db" rewrite --to 0.0.28 --from 0.0.26 --apply --allow-dirty
+          grep -F 'toolchain: "0.0.28"' workspace.blood
+          git diff --stat
+          git diff -- workspace.blood
+          # Type and ownership checks only; never execute the application or test models.
+          "$b" --db "$work/db" --frozen check --offline
+          echo 'PASS: .28 source-only compatibility probe; no runtime or model parity claim.'

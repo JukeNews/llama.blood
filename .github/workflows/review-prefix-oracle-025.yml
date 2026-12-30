@@ -1,0 +1,81 @@
+name: Review exact optional Windows CPU parked-prefix oracle
+on:
+  push:
+    branches: ['review/prefix-oracle-025']
+    paths:
+      - 'tests/check_windows_cpu_prefix_oracle.c'
+      - '.github/workflows/review-prefix-oracle-025.yml'
+permissions:
+  contents: read
+jobs:
+  tiny-prefix-oracle:
+    if: github.repository == 'JukeNews/llama.blood'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/win_bridge.c
+            /src/metal_bridge.h
+            /src/graph.blood
+            /server/main.blood
+            /server/engine.blood
+            /tests/check_windows_cpu_prefix_oracle.c
+      - name: Execute tiny deterministic native CPU bridge oracle without models
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'MSVC SDK missing' }
+          & (Join-Path $install 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:PROOF_CLANG = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+          if (-not [IO.File]::Exists($env:PROOF_CLANG)) { throw 'Preinstalled clang missing' }
+          @'
+          import hashlib, os, pathlib, subprocess, tempfile
+          def check(ok, why):
+              if not ok: raise RuntimeError(why)
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+          def blob(data):
+              return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+          def sha(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          head=git("rev-parse","HEAD").decode().strip()
+          parent=git("rev-parse","HEAD^").decode().strip()
+          check(parent=="9ba79e2a1533514787b62254b9bad53857d882ae","Unexpected reviewed parent")
+          wanted={"src/win_bridge.c":"de0919e487a64b3f05bb83b004c0d6dcf01734d4",
+                  "src/metal_bridge.h":"9fd5aae6206d938c8f4b9424172844eddbb32ebc",
+                  "src/graph.blood":"de064661ec0a66e67468fdbb01ea9e8fb31bab5c",
+                  "server/main.blood":"be8238ba9da81b133af1f3e9e9f2870707364e2c",
+                  "server/engine.blood":"72c432533bfd52f8b1b028f45f7aae5446a541f4"}
+          for path,pin in wanted.items():
+              check(blob(git("show","HEAD:"+path))==pin, "Changed reviewed source "+path)
+          harness="tests/check_windows_cpu_prefix_oracle.c"
+          print("EXACT_PROOF",head,parent,"harness",blob(git("show","HEAD:"+harness)),flush=True)
+          cc=pathlib.Path(os.environ["PROOF_CLANG"])
+          print("CLANG",subprocess.check_output([str(cc),"--version"],text=True).splitlines()[0],sha(cc),flush=True)
+          with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as t:
+              root=pathlib.Path(t)
+              for path in ("src/win_bridge.c","src/metal_bridge.h",harness):
+                  name=pathlib.Path(path).name
+                  (root/name).write_bytes(git("show","HEAD:"+path))
+              exe=root/"prefix_oracle.exe"
+              subprocess.run([str(cc),"--target=x86_64-pc-windows-msvc","-std=c11","-O2",
+                              "-fms-runtime-lib=dll","-fuse-ld=lld","-Werror=implicit-function-declaration",
+                              "win_bridge.c","check_windows_cpu_prefix_oracle.c","kernel32.lib",
+                              "-o",str(exe)],cwd=root,check=True,timeout=90)
+              data=exe.read_bytes()
+              off=int.from_bytes(data[60:64],"little")
+              check(data[:2]==b"MZ" and data[off:off+4]==b"PE\0\0" and data[off+4:off+6]==b"\x64\x86" and data[off+24:off+26]==b"\x0b\x02","Not native x64 PE32+")
+              print("EXE",len(data),sha(exe),flush=True)
+              subprocess.run([str(exe)],cwd=root,check=True,timeout=45)
+              print("PASS exact native bridge; injected graph bookkeeping is a C analogue, not Blood graph or model runtime proof",flush=True)
+          '@ | py -3.12 -
+          if ($LASTEXITCODE -ne 0) { throw 'CPU prefix oracle failed' }

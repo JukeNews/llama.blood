@@ -1,0 +1,191 @@
+name: Experimental upstream Blood 0.0.25 optional Windows CPU compile
+on:
+  push:
+    branches: ['experiment/upstream-025-windows-cpu']
+    paths:
+      - 'src/win_bridge.c'
+      - 'tests/check_windows_cpu_fp16.py'
+      - 'tests/check_windows_cpu_kvstore.py'
+      - '.github/workflows/upstream-025-windows-cpu.yml'
+permissions:
+  contents: read
+jobs:
+  optional-cpu-native-x64:
+    if: github.repository == 'JukeNews/llama.blood'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /workspace.blood
+            /package.lock
+            /src/
+            /gate0/
+            /gate1/
+            /server/
+            /tests/check_windows_cpu_fp16.py
+            /tests/check_windows_cpu_kvstore.py
+      - name: Test source and compile optional .25 CPU bridge in isolated checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git merge-base --is-ancestor 8fc5fcc31f1fcb9681ed4dbd5d74411ae43ecf0e HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected reviewed CPU candidate ancestry' }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'Preinstalled MSVC SDK unavailable' }
+          & (Join-Path $install 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:PROOF_CLANG = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+          $env:PROOF_LLD = (Get-Command lld-link.exe -CommandType Application | Select-Object -First 1).Source
+          $env:PROOF_DUMPBIN = (Get-Command dumpbin.exe -CommandType Application | Select-Object -First 1).Source
+          if (-not [IO.File]::Exists($env:PROOF_CLANG) -or -not [IO.File]::Exists($env:PROOF_LLD) -or -not [IO.File]::Exists($env:PROOF_DUMPBIN)) { throw 'Missing preinstalled compiler/linker/inspection tools' }
+          @'
+          import ctypes, hashlib, json, os, pathlib, re, shutil, stat, struct, subprocess, sys, tempfile, zipfile
+          from ctypes import wintypes
+          def check(v,msg):
+              if not v: raise RuntimeError(msg)
+          def digest(path):
+              with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+          def blob(data):return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+          api=ctypes.WinDLL("kernel32.dll",use_last_error=True)
+          query=api.IsWow64Process2
+          query.argtypes=[wintypes.HANDLE,ctypes.POINTER(ctypes.c_ushort),ctypes.POINTER(ctypes.c_ushort)]
+          query.restype=wintypes.BOOL
+          api.GetCurrentProcess.restype=wintypes.HANDLE
+          image=api.QueryFullProcessImageNameW
+          image.argtypes=[wintypes.HANDLE,wintypes.DWORD,wintypes.LPWSTR,ctypes.POINTER(wintypes.DWORD)]
+          image.restype=wintypes.BOOL
+          def observed(handle):
+              a,b=ctypes.c_ushort(),ctypes.c_ushort()
+              check(query(handle,ctypes.byref(a),ctypes.byref(b)) and (a.value,b.value)==(0,0x8664),"Expected native AMD64 process")
+              return (a.value,b.value)
+          check(struct.calcsize("P")==8,"Expected x64 Python")
+          print("HOST",observed(api.GetCurrentProcess()))
+          workspace=pathlib.Path.cwd()
+          def show(name):return subprocess.check_output(["git","show","HEAD:"+name],cwd=workspace)
+          pins={"workspace.blood":"f18ead2a7993d6044b38e0265561a7233a6b03dc","package.lock":"fe0ee319dbf046a414b2f05fa47b9bb89ebf0c6f","src/package.blood":"3377d66032479df50c9511c2c8657960ff80bc8c","src/metal_bridge.h":"9fd5aae6206d938c8f4b9424172844eddbb32ebc","src/win_bridge.c":"9e4bb7507e0a8c15e80a8a4d8fffa0379a51585b"}
+          for name,pin in pins.items():check(blob(show(name))==pin,"Wrong current upstream source "+name)
+          # The committed manifest and default CUDA backend remain untouched. Alter only the
+          # disposable workflow checkout's Windows link field for this optional CPU proof.
+          old=show("src/package.blood")
+          needle=b'windows: Link {\n            c_sources: ["cuda_bridge.c"]'
+          check(old.count(needle)==1,"Unexpected upstream Windows link stanza")
+          staged=old.replace(needle,b'windows: Link {\n            c_sources: ["win_bridge.c"]')
+          (workspace/"src/package.blood").write_bytes(staged)
+          for name in ("workspace.blood","package.lock","src/metal_bridge.h","src/win_bridge.c"):(workspace/name).write_bytes(show(name))
+          print("PRIVATE_CPU_OVERLAY",json.dumps({"upstream_default_cuda_preserved":True,"source_manifest_blob":blob(old),"private_overlay_blob":blob(staged),"toolchain_pin":"0.0.25","lock_blob":pins["package.lock"]}))
+          cc=pathlib.Path(os.environ["PROOF_CLANG"]);lld=pathlib.Path(os.environ["PROOF_LLD"])
+          print("SDK_CLANG",subprocess.check_output([str(cc),"--version"],text=True).splitlines()[0],digest(cc))
+          print("SDK_LLD",subprocess.check_output([str(lld),"--version"],text=True).splitlines()[0],digest(lld))
+          libs=["kernel32.lib","synchronization.lib","bcrypt.lib","ws2_32.lib","legacy_stdio_definitions.lib","msvcrt.lib","ucrt.lib","vcruntime.lib"]
+          search=[pathlib.Path(k.strip('"')) for k in os.environ.get("LIB","").split(";") if k]
+          check(all(any((p/n).is_file() for p in search) for n in libs),"SDK library missing")
+          with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as d:
+              tmp=pathlib.Path(d);archive=tmp/"blood.zip";stage=tmp/"tool"
+              # MSVC scalar numerical fixtures on the exact reconciled CPU bridge, no model.
+              for name in ("check_windows_cpu_fp16.py","check_windows_cpu_kvstore.py"):
+                  subprocess.run([sys.executable,str(workspace/"tests"/name),str(workspace/"src/win_bridge.c"),"--expect-clean"],cwd=tmp,check=True)
+              subprocess.run(["curl.exe","--proto","=https","--tlsv1.2","--location","--fail","--silent","--show-error","--retry","2","https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip","-o",str(archive)],check=True)
+              check(archive.stat().st_size==123827721 and digest(archive)=="5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914","Bad official .25 archive")
+              with zipfile.ZipFile(archive) as z:
+                  entries=z.infolist();names=set();proof=[];total=0
+                  for ent in entries:
+                      n=ent.filename.rstrip("/");parts=n.split("/")
+                      check(n and all(x and x not in (".","..") and x[-1] not in " ." and not re.search(r'[\\:<>"|?*\x00-\x1f]',x) and x.split(".")[0].upper() not in ("CON","PRN","AUX","NUL",*["COM"+str(k) for k in range(1,10)],*["LPT"+str(k) for k in range(1,10)]) for x in parts),"Unsafe ZIP path")
+                      check(n.casefold() not in names,"ZIP path collision");names.add(n.casefold())
+                      check(stat.S_IFMT((ent.external_attr>>16)&0xffff) in (0,stat.S_IFREG,stat.S_IFDIR),"Nonordinary ZIP member")
+                      total+=ent.file_size
+                      if not ent.is_dir() and re.match(r'^share/blood/std-store/k2-std/[0-9a-fA-F]+/proofs/',n):proof.append(ent.filename)
+                  check(total<=600000000 and len(proof)>0 and len(z.read(".blood-proof-mtimes"))==8*len(proof),"Unexpected .25 archive proof shape")
+                  ticks=struct.unpack("<"+"q"*len(proof),z.read(".blood-proof-mtimes"))
+                  stage.mkdir()
+                  for ent in entries:
+                      if ent.filename==".blood-proof-mtimes":continue
+                      dst=stage.joinpath(*ent.filename.rstrip("/").split("/"))
+                      if ent.is_dir():dst.mkdir(parents=True,exist_ok=True);continue
+                      dst.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open(ent) as src,dst.open("xb") as out:shutil.copyfileobj(src,out)
+                  for filename,tick in zip(proof,ticks):
+                      f=stage.joinpath(*filename.split("/"));ns=(tick-621355968000000000)*100
+                      os.utime(f,ns=(f.stat().st_atime_ns,ns))
+                      check(f.stat().st_mtime_ns==ns,"Store proof mtime not preserved")
+              exe=stage/"bin/blood.exe"
+              def pe_data(p):
+                  data=p.read_bytes();off=struct.unpack_from("<I",data,0x3c)[0]
+                  check(data[:2]==b"MZ" and data[off:off+4]==bytes.fromhex("50450000") and struct.unpack_from("<H",data,off+4)[0]==0x8664 and struct.unpack_from("<H",data,off+24)[0]==0x20b,"Not AMD64 PE32+")
+                  return data,off
+              pe_data(exe);pe_data(stage/"bin/bdev.exe")
+              env=os.environ.copy()
+              for k in ("BLOOD_PKG_OFFICIAL_REPO","BLOOD_RELEASE_REPO","BLOOD_TOOLCHAIN_REPO","BLOOD_OFFLINE"):env.pop(k,None)
+              for k in ("BLOOD_PKG_CACHE","BLOOD_CACHE_DIR","LOCALAPPDATA","HOME"):
+                  folder=tmp/k;folder.mkdir();env[k]=str(folder)
+              env.update(BLOOD_TOOLCHAIN="local",BLOOD_TOOLCHAIN_AUTO="0",BLOOD_STD_STORE=str(stage/"share/blood/std-store"),BLOOD_CC=str(cc),BLOOD_NO_VERDICT_CACHE="1",BLOOD_CPU="x86-64",BLOOD_JOBS="2")
+              banner=subprocess.check_output([str(exe),"--version"],env=env,text=True).strip()
+              check(banner=="blood 0.0.25 (#02fef4fd, store vintage #e480e909)","Unexpected official .25 compiler stamp")
+              print("VERIFIED_025_COMPILER",banner,digest(exe),"proofs",len(proof))
+              subprocess.run([str(exe),"pkg","fetch"],env=env,cwd=workspace,check=True)
+              check(blob((workspace/"package.lock").read_bytes())==pins["package.lock"],"Lock changed")
+              env["BLOOD_OFFLINE"]="1"
+              subprocess.run([str(exe),"--db",str(tmp/"db"),"--frozen","check","--offline"],env=env,cwd=workspace,check=True)
+              out_exe=tmp/"blood_cpp_cpu.exe"
+              with subprocess.Popen([str(exe),"--db",str(tmp/"db"),"--frozen","build","bcpp.main","--release","--offline","-o",str(out_exe)],env=env,cwd=workspace,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) as p:
+                  try:
+                      arch=observed(wintypes.HANDLE(int(p._handle)))
+                      path=ctypes.create_unicode_buffer(32768);size=wintypes.DWORD(len(path))
+                      check(image(wintypes.HANDLE(int(p._handle)),0,path,ctypes.byref(size)) and pathlib.Path(path.value).resolve()==exe.resolve(),"Wrong actual compiler image")
+                      output,_=p.communicate(timeout=660)
+                  finally:
+                      if p.poll() is None:p.kill();p.wait()
+                  print(output,end="");check(p.returncode==0 and out_exe.is_file(),"CPU CLI build failed")
+              data,off=pe_data(out_exe);print("CPU_025_BUILD_PROOF",json.dumps({"exe_sha256":digest(out_exe),"bytes":len(data),"process_machine":arch[0],"host_machine":arch[1],"ran":False}))
+              # Static import seal from actual generated PE (ordinary descriptors and no delay imports).
+              opt=off+24;nsec=struct.unpack_from("<H",data,off+6)[0];optsz=struct.unpack_from("<H",data,off+20)[0]
+              nd=struct.unpack_from("<I",data,opt+108)[0];check(nd>=2 and nd*8+112<=optsz,"PE directory table invalid")
+              def directory(n):return struct.unpack_from("<II",data,opt+112+8*n) if n<nd else (0,0)
+              check(directory(13)==(0,0),"Delay imports unqualified")
+              sections=[]
+              for i in range(nsec):
+                  sec=opt+optsz+40*i
+                  vs,rva,rawsz,raw=struct.unpack_from("<IIII",data,sec+8)
+                  sections.append((rva,raw,rawsz))
+              def fileoff(rva,n):
+                  hits=[raw+rva-base for base,raw,size in sections if base<=rva and rva-base+n<=size]
+                  check(len(hits)==1 and hits[0]+n<=len(data),"Invalid PE RVA")
+                  return hits[0]
+              def cstr(rva,skip=0):
+                  start=fileoff(rva,skip+1)+skip;end=data.find(b"\0",start,min(start+4096,len(data)))
+                  check(end>=0,"Unterminated PE import name");return data[start:end].decode("ascii")
+              imp,sz=directory(1);check(imp and sz>=20,"Missing import directory")
+              imports={}
+              for i in range(min(sz//20,1024)):
+                  desc=struct.unpack_from("<IIIII",data,fileoff(imp+20*i,20))
+                  if not any(desc):break
+                  oft,_,_,nrva,ft=desc
+                  name=cstr(nrva).lower();check(name not in imports,"Duplicate import DLL")
+                  values=[];table=oft or ft
+                  for k in range(4096):
+                      item=struct.unpack_from("<Q",data,fileoff(table+8*k,8))[0]
+                      if item==0:break
+                      values.append({"ordinal":item&0xffff} if item>>63 else {"name":cstr(item,2)})
+                  else:raise RuntimeError("Unterminated import thunk table")
+                  imports[name]=values
+              else:raise RuntimeError("Unterminated import descriptor table")
+              network_dlls={"ws2_32.dll","wsock32.dll","mswsock.dll","winhttp.dll","wininet.dll","dnsapi.dll","urlmon.dll","iphlpapi.dll"}
+              net={name:vals for name,vals in imports.items() if name in network_dlls}
+              # Upstream explicitly accepts ordinal-3 closesocket only in .25 CLI.
+              accepted=not net or (set(net)=={"ws2_32.dll"} and net["ws2_32.dll"] in ([{"ordinal":3}],[{"name":"closesocket"}]))
+              print("CPU_025_NETWORK_STATIC",json.dumps({"dlls":sorted(imports),"network_imports":net,"delay_imports":False,"accepted_upstream_finalizer_only":accepted}))
+              ws2=pathlib.Path(os.environ["SystemRoot"])/"System32/ws2_32.dll"
+              exports=subprocess.check_output([os.environ["PROOF_DUMPBIN"],"/nologo","/exports",str(ws2)],text=True)
+              rows=[l.strip() for l in exports.splitlines() if re.match(r'^\s*(3|10|21|111)\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+',l)]
+              print("WINSOCK_EXPORT_ORDINALS",json.dumps({"rows":rows,"system_dll_sha256":digest(ws2)}))
+              check(accepted,"Upstream .25 CLI import seal not satisfied; investigate, do not hide imports")
+              print("PASS: upstream .25 optional CPU source-only Windows build, synthetic numerical checks and accepted import seal; no model or application execution")
+          '@ | py -3.12 -
+          if ($LASTEXITCODE -ne 0) { throw 'Optional current-upstream CPU source proof failed' }

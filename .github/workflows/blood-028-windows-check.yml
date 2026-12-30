@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false
@@ -105,7 +105,8 @@ jobs:
                   folder=tmp/k;folder.mkdir();env[k]=str(folder)
               env.update(BLOOD_TOOLCHAIN="local",BLOOD_TOOLCHAIN_AUTO="0",BLOOD_STD_STORE=str(stage/"share/blood/std-store"))
               banner=subprocess.check_output([str(exe),"--version"],env=env,text=True)
-              check("blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)" in banner,"Compiler mismatch")
+              print("ACTUAL_VERSION",repr(banner.strip()))
+              check(banner.strip()=="blood 0.0.28 (#905363dd, store vintage #b6a0044a)","Compiler mismatch")
               print("VERIFIED_COMPILER",banner.strip(),pins["bin/blood.exe"][1],"proofs",len(proof))
               # Only public pinned dependency acquisition; never run an app/model or widen access.
               subprocess.run([str(exe),"pkg","fetch"],env=env,cwd=workspace,check=True)
@@ -138,7 +139,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
           lfs: false
           submodules: false
           sparse-checkout-cone-mode: false

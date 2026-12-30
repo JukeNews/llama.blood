@@ -1,0 +1,55 @@
+name: One native .25 CPU synthetic inference parity check
+on:
+  push:
+    branches:
+      - experiment/upstream-025-windows-cpu-tiny-inference
+    paths:
+      - 'tests/tiny_graph/**'
+      - '.github/workflows/upstream-025-windows-cpu-tiny-inference.yml'
+permissions:
+  contents: read
+jobs:
+  native-x64:
+    if: github.repository == 'JukeNews/llama.blood' && github.event_name == 'push' && github.ref == 'refs/heads/experiment/upstream-025-windows-cpu-tiny-inference' && github.run_attempt == '1'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: core.eol
+      GIT_CONFIG_VALUE_1: lf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          lfs: false
+          submodules: false
+      - name: Compile exact frozen optional CPU CLI and diagnostic; run synthetic graph
+        id: proof
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $install) { throw 'Preinstalled MSVC SDK unavailable' }
+          & (Join-Path $install 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:PROOF_CLANG = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+          $env:PROOF_LLD = (Get-Command lld-link.exe -CommandType Application | Select-Object -First 1).Source
+          py -3.12 -B tests/tiny_graph/ci_native.py
+          if ($LASTEXITCODE -ne 0) { throw 'One-time native graph proof blocked or failed; inspect receipt, no automatic retry' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: llama-tiny-inference-receipts-only
+          path: |
+            ${{ runner.temp }}/llama-tiny-inference-build-receipt.json
+            ${{ runner.temp }}/llama-tiny-inference-native-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Require complete actual native proof and cleanup
+        if: steps.proof.outcome != 'success'
+        shell: pwsh
+        run: throw 'Native inference incomplete; inspect preserved proof; no automatic retry'

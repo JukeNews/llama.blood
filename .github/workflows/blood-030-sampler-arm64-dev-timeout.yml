@@ -1,0 +1,44 @@
+name: llama.blood Linux ARM64 single native-dev timeout diagnostic
+on:
+  push:
+    branches: ['experiment/blood-030-sampler-arm64-dev-timeout-diagnostic']
+    paths: ['qa/sampler030-arm64/run_dev_timeout.py','.github/workflows/blood-030-sampler-arm64-dev-timeout.yml']
+permissions:
+  contents: read
+concurrency:
+  group: llama-sampler-arm64-dev-timeout-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  single-test:
+    if: github.repository == 'JukeNews/llama.blood' && github.event_name == 'push' && github.ref == 'refs/heads/experiment/blood-030-sampler-arm64-dev-timeout-diagnostic'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            /LICENSE
+            /src/sampler.blood
+            /src/sampler_tests.blood
+            /src/metal.blood
+            /qa/sampler030-arm64/census_arm.py
+            /qa/sampler030-arm64/linux-profile.json
+            /qa/sampler030-arm64/run_dev_timeout.py
+          sparse-checkout-cone-mode: false
+      - name: One original native-dev test under compiler-recommended 60 second allowance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = aarch64
+          export BLOOD_CC="$(command -v clang-18)"
+          "$BLOOD_CC" --version
+          "$BLOOD_CC" -dumpmachine | grep -E '^aarch64'
+          command -v ld.lld-18
+          work="$(mktemp -d "$RUNNER_TEMP/llama-sampler-timeout.XXXXXX")"
+          archive="$work/compiler.tar.gz"
+          curl --fail --location --proto '=https' --tlsv1.2 --retry 2 'https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-arm64.tar.gz' -o "$archive"
+          printf '%s  %s\n' db755c912a1de54152ba1cb7bebcc0cf7266356416df4f29e650df3bae96a387 "$archive" | sha256sum -c -
+          python3 -B qa/sampler030-arm64/run_dev_timeout.py "$archive" "$work"

@@ -12,13 +12,13 @@ https://github.com/user-attachments/assets/062f6783-0e4a-419c-a8eb-4d3291f6edcc
 
 # llama.blood
 
-**LLM inference written from scratch in [Blood `0.0.28`](https://github.com/anomalyco/blood), on Apple Metal and NVIDIA CUDA**
+**LLM inference written from scratch in [Blood `0.0.30`](https://github.com/anomalyco/blood), on Apple Metal and NVIDIA CUDA**
 
 Reads GGUF files · A CLI with no network code · An OpenAI and Anthropic API server · Up to **16 local agents** on one shared prompt, which **8 agents read together**
 
 <p>
   <a href="https://github.com/Heman10x-NGU/llama.blood/stargazers"><img src="https://img.shields.io/github/stars/Heman10x-NGU/llama.blood?style=flat-square&color=E81728" alt="GitHub stars"></a>
-  <img src="https://img.shields.io/badge/Blood-0.0.28-E81728?style=flat-square" alt="Blood 0.0.28">
+  <img src="https://img.shields.io/badge/Blood-0.0.30-E81728?style=flat-square" alt="Blood 0.0.30">
   <img src="https://img.shields.io/badge/Apple_Silicon-Metal-111111?style=flat-square" alt="Apple Silicon Metal">
   <img src="https://img.shields.io/badge/NVIDIA-CUDA-111111?style=flat-square" alt="NVIDIA CUDA">
   <img src="https://img.shields.io/badge/CLI_binary-685_KB-E81728?style=flat-square" alt="685 KB CLI binary">
@@ -42,7 +42,7 @@ Reads GGUF files · A CLI with no network code · An OpenAI and Anthropic API se
 
 ---
 
-**`llama.blood`** is an LLM inference engine written in [Blood `0.0.28`](https://github.com/anomalyco/blood), with its own Metal and CUDA kernels. It is built to run up to **16 agents that share one long prompt**: one GPU thread group handles up to 8 agents, so 1 to 8 agents read the shared KV cache (the model's memory of the prompt) **once per step**, and 9 to 16 agents read it twice.
+**`llama.blood`** is an LLM inference engine written in [Blood `0.0.30`](https://github.com/anomalyco/blood), with its own Metal and CUDA kernels. It is built to run up to **16 agents that share one long prompt**: one GPU thread group handles up to 8 agents, so 1 to 8 agents read the shared KV cache (the model's memory of the prompt) **once per step**, and 9 to 16 agents read it twice.
 
 - **Two small binaries:** on macOS, the CLI is 685 KB (`701,366` bytes) with its Metal shaders inside, and the server is 1.5 MB.
 - **Unmodified GGUF files** from Hugging Face: Llama 3.2, Llama 3.1, and Qwen3, with `Q4_0`, `Q4_1`, `Q4_K`, `Q6_K`, `Q8_0`, `F16`, and `BF16` weights.
@@ -51,7 +51,7 @@ Reads GGUF files · A CLI with no network code · An OpenAI and Anthropic API se
 
 ## Quick start
 
-You need [Blood `0.0.28`](https://github.com/anomalyco/blood) and either a Mac with Apple Silicon and macOS 15 or later, or x86-64 Linux with an NVIDIA GPU and `nvcc`.
+You need [Blood `0.0.30`](https://github.com/anomalyco/blood) and either a Mac with Apple Silicon and macOS 15 or later, or x86-64 Linux with an NVIDIA GPU and `nvcc`.
 
 ```sh
 git clone https://github.com/Heman10x-NGU/llama.blood && cd llama.blood

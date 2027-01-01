@@ -242,7 +242,7 @@ priv fn env_u64(name: str, fallback: u64) -> u64 needs { std.sys.Env } {
 
 /// The terminal's columns and rows. Falls back to `COLUMNS` and `LINES`, then to the defaults,
 /// when stdout is no terminal or reports a zero size.
-priv fn demo_size() -> (u64, u64) needs { std.sys.Tty, std.sys.Env } {
+priv fn demo_size() -> (u64, u64) needs { std.os.Libc, std.sys.Tty, std.sys.Env } {
     let stdout = std.os.from_raw(1i32)
     // Gives the descriptor back still open; closing it would close stdout.
     defer { let _raw = std.os.into_raw(move stdout) }
@@ -283,7 +283,7 @@ pub struct DemoStats {
     pub interrupted: bool
 }
 
-priv fn demo_screen(g: Gpu, m: Model, tok: Tokenizer, prefix: [u32], sufs: Vec<Vec<u32>>, n: u32, ignore_eos: bool, sp: SampleParams) -> DemoStats needs { GpuSys, std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals } fails { GpuError } {
+priv fn demo_screen(g: Gpu, m: Model, tok: Tokenizer, prefix: [u32], sufs: Vec<Vec<u32>>, n: u32, ignore_eos: bool, sp: SampleParams) -> DemoStats needs { std.os.Libc, GpuSys, std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals } fails { GpuError } {
     let na = sufs.len()
     let (cols, rows) = demo_size()
     let lay = demo_layout(cols, rows, na)
@@ -351,7 +351,7 @@ priv fn demo_screen(g: Gpu, m: Model, tok: Tokenizer, prefix: [u32], sufs: Vec<V
 /// Runs the agents of `sufs` on `prefix` with the live pane view, then prints each agent's text
 /// and a timing line (median and max draw time per step) once the screen is restored. Returns
 /// false, and prints nothing more, when Ctrl-C ended the run.
-pub fn run_demo(g: Gpu, m: Model, tok: Tokenizer, prefix: [u32], sufs: Vec<Vec<u32>>, n: u32, ignore_eos: bool, sp: SampleParams) -> bool needs { GpuSys, std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals } fails { GpuError } {
+pub fn run_demo(g: Gpu, m: Model, tok: Tokenizer, prefix: [u32], sufs: Vec<Vec<u32>>, n: u32, ignore_eos: bool, sp: SampleParams) -> bool needs { std.os.Libc, GpuSys, std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals } fails { GpuError } {
     let s = demo_screen(g, m, tok, prefix, sufs, n, ignore_eos, sp)?
     if s.interrupted { return false }
     let b = std.bytes.Bytes.new()

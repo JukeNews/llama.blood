@@ -1,10 +1,10 @@
 
 <!-- bloodshot-trailer -->
-<div align="center">
-  <video src="https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4" controls muted autoplay loop playsinline width="100%"></video>
-  <p><em>Bloodshot launch trailer (1280x720, 34s, H.264 + 48 kHz stereo) â€” <a href="https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4">Direct MP4 download</a></em></p>
-</div>
+[![llama.blood Bloodshot Launch Trailer](media/trailer-preview.gif)](https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4)
+
+*Bloodshot launch trailer (1280x720, 34s, H.264 + 48 kHz stereo audio) - [Watch / Download Full MP4 with Sound](https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4)*
 <!-- /bloodshot-trailer -->
+
 <div align="center">
 
 # llama.blood

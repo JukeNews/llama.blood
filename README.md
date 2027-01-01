@@ -1,5 +1,8 @@
 
 <!-- bloodshot-trailer -->
+
+https://github.com/user-attachments/assets/062f6783-0e4a-419c-a8eb-4d3291f6edcc
+
 [![llama.blood Bloodshot Launch Trailer](media/trailer-preview.gif)](https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4)
 
 *Bloodshot launch trailer (1280x720, 34s, H.264 + 48 kHz stereo audio) - [Watch / Download Full MP4 with Sound](https://github.com/JukeNews/llama.blood/raw/main/media/trailer.mp4)*

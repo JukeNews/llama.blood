@@ -57,8 +57,12 @@ def main():
  need(run([compiler,"--version"],env,project).strip()==profile["banner"],"compiler banner")
  need(run([compiler,"check","--offline"],env,project).strip()=="ok: check","source check")
  help_text=run([compiler,"test","--help"],env,project)
- need("--timeout SEC|TEST=SEC" in help_text and "--slowest N" in help_text and "--exact" in help_text,"missing documented controls")
- args=[compiler,"test",TARGET,"--exact","--engine","native","--dev","--offline","--timeout="+TARGET+"=60","--slowest","1"]
+ need("--timeout SEC|TEST=SEC" in help_text and "--slowest N" in help_text and "--list" in help_text,"missing documented controls")
+ # The compiler's own suggested rerun uses this fully-qualified positional test.
+ # --exact belongs to -k filters, not positional targets. List and fence one case first.
+ selected=run([compiler,"test",TARGET,"--list","--offline"],env,project)
+ need(TARGET in selected and "listed=1" in selected,"expected exactly one named test")
+ args=[compiler,"test",TARGET,"--engine","native","--dev","--offline","--timeout="+TARGET+"=60","--slowest","1"]
  t0=time.monotonic()
  result=subprocess.run([str(x) for x in args],cwd=project,env=env,capture_output=True,timeout=180)
  elapsed=time.monotonic()-t0
@@ -68,7 +72,7 @@ def main():
  success=result.returncode==0 and expected in out
  check();need(sha(q/"sampler.blood")==PINS["src/sampler.blood"] and sha(q/"sampler_tests.blood")==PINS["src/sampler_tests.blood"] and (q/"error_type.blood").read_bytes()==snippet,"staged source changed")
  print(json.dumps({"scope":"one original owner native-dev sampler test with 60s compiler-documented per-test timeout; no default-mode or full-suite claim",
-      "prior_default_failure":"https://github.com/JukeNews/llama.blood/actions/runs/53101545455","prior_default_timeout_seconds":30,
+      "prior_default_failure":"https://github.com/JukeNews/llama.blood/actions/runs/53101545455","prior_parser_only_attempt":"https://github.com/JukeNews/llama.blood/actions/runs/53102034662","prior_default_timeout_seconds":30,
       "target":TARGET,"compiler_timeout_seconds":60,"compiler":profile["banner"],"compiler_sha256":profile["members"]["blood"]["sha256"],
       "store_sha256":profile["store_sha256"],"host":platform.machine(),"command_wall_seconds_including_compilation":round(elapsed,3),
       "result_exit":result.returncode,"passed_one":success,"source_sha256":{n:h for n,h in PINS.items() if n.startswith("src/")},

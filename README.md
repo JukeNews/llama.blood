@@ -432,6 +432,16 @@ The code base is small, so it is easy to fork and extend. We welcome PRs for:
 - Faster prompt reading, and an 8-bit KV cache.
 - Benchmark reports from bigger Macs (`bench/run_bench.py`).
 
+## Rust port
+
+A zero-dependency pure-Rust port of the `llama.blood` core (GGUF v2/v3 loader with F32/F16/BF16/Q8_0/Q4_0 dequantization, BPE tokenizer with special tokens and Llama 3/Qwen3 chat templates, CPU Llama/Qwen transformer inference with RoPE, GQA, SwiGLU and KV cache, plus greedy/top-k/top-p/min-p sampling) lives in [`rust/`](rust/):
+
+```bash
+cd rust
+cargo build
+cargo test
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).

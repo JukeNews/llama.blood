@@ -1,0 +1,8 @@
+[package]
+name = "llama-blood-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust port of llama.blood core: GGUF v2/v3 loader, BPE tokenizer, Llama/Qwen transformer inference, KV cache, and sampler"
+license = "MIT"
+
+[dependencies]
